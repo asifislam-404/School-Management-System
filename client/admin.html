@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin dashboard | School Management</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="layout" data-page="admin.html" hidden>
+    <aside class="sidebar">
+      <strong>School Management</strong>
+      <nav aria-label="Dashboard">
+        <a href="#overview">Overview</a>
+        <a href="#assistant-admins" id="assistant-link" hidden>Assistant admins</a>
+      </nav>
+    </aside>
+    <div>
+      <header class="topbar">
+        <strong id="user-name"></strong>
+        <span id="user-role"></span>
+        <button type="button" id="logout">Logout</button>
+      </header>
+      <main class="dashboard">
+        <h1 id="overview">Admin dashboard</h1>
+        <section id="assistant-admins" hidden>
+          <section class="card">
+            <h2>Create Assistant Admin</h2>
+            <form id="create-admin">
+              <label>Full name <input name="full_name" maxlength="150" required></label>
+              <label>Email <input type="email" name="email" maxlength="254" required></label>
+              <label>Password <input type="password" name="password" minlength="8" maxlength="72" autocomplete="new-password" required></label>
+              <button type="submit">Create assistant admin</button>
+            </form>
+            <p id="create-status" role="status"></p>
+          </section>
+          <section class="card">
+            <h2>Assistant admins</h2>
+            <p id="list-status" role="status"></p>
+            <ul id="admins"></ul>
+          </section>
+        </section>
+      </main>
+    </div>
+  </div>
+  <script type="module" src="js/dashboard.js"></script>
+</body>
+</html>
