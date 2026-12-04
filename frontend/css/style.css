@@ -96,25 +96,47 @@ button:disabled { opacity: .65; cursor: wait; }
 #camera-student { max-width: 34rem; margin-bottom: .75rem; }
 #camera-review button + button { margin-inline-start: .5rem; }
 
-.login-page { display: grid; min-height: 100svh; place-items: center; padding: clamp(.85rem, 4vw, 3.5rem); background: radial-gradient(ellipse at 70% 0, #e6e0ff, transparent 58%), #f3f5fb; }
-.login-shell { width: min(100%, 68rem); display: grid; grid-template-columns: 1.1fr 1fr; overflow: hidden; border: 1px solid var(--line); border-radius: 1.6rem; background: #fff; box-shadow: 0 28px 90px #1d25472b; }
+.login-page {
+  display: grid; min-height: 100svh; place-items: center;
+  padding: clamp(.75rem, 4vw, 3.5rem); background: #edf2ef;
+}
+.login-shell {
+  width: min(100%, 69rem); display: grid; grid-template-columns: 1fr 1.12fr;
+  overflow: hidden; border: 1px solid #d9e4de; border-radius: 1.75rem;
+  background: #fff; box-shadow: 0 32px 80px #15382b1a;
+}
 .login-brand {
-  min-height: 31rem; position: relative; isolation: isolate; overflow: hidden;
-  display: flex; align-items: flex-end; padding: clamp(1.5rem, 4.5vw, 4rem);
-  background: radial-gradient(ellipse at 90% 10%, #5744ba, transparent 68%), #171f38; color: white;
+  min-height: 37rem; position: relative; isolation: isolate; overflow: hidden;
+  display: grid; grid-template-rows: 1fr auto; align-items: end; gap: 2.5rem;
+  padding: clamp(1.5rem, 4.5vw, 4rem);
+  background: radial-gradient(ellipse at top right, #245e50, transparent 75%), #102f28;
+  color: #fbf9ef;
 }
-.login-brand::before, .login-brand::after {
-  content: ""; z-index: -1; position: absolute; width: 22rem; aspect-ratio: 1; border-radius: 27%;
-  transform: rotate(-25deg); top: -6rem; right: -4.5rem; border: 1px solid #c4b7ff64;
+.login-brand::before {
+  content: ""; position: absolute; z-index: -1; inset: 0;
+  background: repeating-radial-gradient(circle at 104% 12%, transparent 0 24px, #e4f5e21c 25px 26px);
+  mask-image: linear-gradient(225deg, #000, transparent 67%);
 }
-.login-brand::after { right: 2.5rem; top: -2.5rem; background: linear-gradient(145deg, #b4a0ff39, #6c50e70a); }
-.login-brand .brand { display: grid; gap: 1rem; max-width: 11ch; font-size: clamp(2rem, 4vw, 3.5rem); line-height: 1.05; }
-.login-brand .brand-mark { width: 2.8rem; height: 2.8rem; }
-.login-card { display: grid; align-content: center; gap: 1.5rem; padding: clamp(1.4rem, 5vw, 4rem); }
-.login-card h1 { font-size: clamp(2rem, 4vw, 2.75rem); }
+.login-card .brand { font-size: 1.05rem; margin-bottom: clamp(.4rem, 2vw, 1.5rem); }
+.login-card .brand-mark { background: #235b49; }
+.login-intro h2 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: clamp(3rem, 6.3vw, 6rem); line-height: .99; }
+.login-intro em { color: #e4edbb; }
+.login-intro p { max-width: 34ch; margin: 1.3rem 0 0; color: #d2e4dc; }
+.login-features {
+  display: flex; flex-wrap: wrap; gap: .65rem 1.15rem; list-style: none;
+  border-top: 1px solid #ffffff40; padding: 1.15rem 0 0; margin: 0;
+  color: #e1eee7; font-size: .82rem; font-weight: 700;
+}
+.login-card { display: grid; align-content: center; gap: 1.75rem; padding: clamp(1.5rem, 5vw, 4.5rem); color: #17382d; }
+.login-card h1 { font-size: clamp(2.35rem, 4vw, 3.15rem); }
 .login-heading p { margin: .65rem 0 0; color: var(--muted); }
-.login-card input, .login-card button { min-height: 3rem; }
-.login-card button { margin-top: .4rem; box-shadow: 0 5px 16px #4b3bc430; }
+.login-card form { gap: 1rem; }
+.login-card input, .login-card button { min-height: 3.2rem; }
+.login-card input { background: #f7faf8; border-color: #c9d7cf; }
+.login-card input:hover { border-color: #7c9b8b; }
+.login-card button { margin-top: .35rem; background: #235b49; }
+.login-card button:hover { background: #174536; }
+.login-page :focus-visible { outline-color: #45896d; }
 
 @media (max-width: 760px) {
   .layout { grid-template-columns: minmax(0, 1fr); }
@@ -124,7 +146,8 @@ button:disabled { opacity: .65; cursor: wait; }
   .topbar { justify-content: space-between; }
   .account { text-align: left; }
   .login-shell { grid-template-columns: 1fr; max-width: 33rem; }
-  .login-brand { min-height: 10rem; align-items: center; }
-  .login-brand .brand { display: flex; align-items: center; max-width: none; font-size: clamp(1.5rem, 6vw, 2.3rem); }
+  .login-card { gap: 1.25rem; }
+  .login-brand { min-height: auto; gap: 1.25rem; }
+  .login-intro h2 { font-size: clamp(2rem, 7vw, 3rem); }
 }
 @media (prefers-reduced-motion: reduce) { button { transition: none; } }

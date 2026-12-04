@@ -1,10 +1,10 @@
 <body class="login-page">
 <main class="login-shell">
-  <div class="login-brand"><div class="brand"><span class="brand-mark" aria-hidden="true">SM</span><span>School Management</span></div></div>
   <section class="login-card" aria-labelledby="login-title">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">SM</span><span>School Management</span></div>
     <header class="login-heading">
       <h1 id="login-title">Sign in</h1>
-      <p>Use your school account to open your dashboard.</p>
+      <p>Use your school email and password to access your dashboard.</p>
     </header>
     {{if .Error}}<p class="alert" role="alert">{{.Error}}</p>{{end}}
     <form method="post" action="/login">
@@ -13,5 +13,16 @@
       <button>Sign in</button>
     </form>
   </section>
+  <aside class="login-brand" aria-label="About the school portal">
+    <div class="login-intro">
+      <h2>Your school,<br><em>connected.</em></h2>
+      <p>One portal for students, teachers, guardians, and school administrators.</p>
+    </div>
+    <ul class="login-features" aria-label="Portal features">
+      <li>Academics</li>
+      <li>Attendance</li>
+      <li>School records</li>
+    </ul>
+  </aside>
 </main>
 </body>
