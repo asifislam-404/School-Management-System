@@ -1,0 +1,17 @@
+<body class="login-page">
+<main class="login-shell">
+  <div class="login-brand"><div class="brand"><span class="brand-mark" aria-hidden="true">SM</span><span>School Management</span></div></div>
+  <section class="login-card" aria-labelledby="login-title">
+    <header class="login-heading">
+      <h1 id="login-title">Sign in</h1>
+      <p>Use your school account to open your dashboard.</p>
+    </header>
+    {{if .Error}}<p class="alert" role="alert">{{.Error}}</p>{{end}}
+    <form method="post" action="/login">
+      <label for="email">Email address<input id="email" name="email" type="email" autocomplete="username" required></label>
+      <label for="password">Password<input id="password" name="password" type="password" autocomplete="current-password" required></label>
+      <button>Sign in</button>
+    </form>
+  </section>
+</main>
+</body>
