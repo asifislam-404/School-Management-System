@@ -3,6 +3,7 @@ package main
 import (
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	"school/backend/models"
@@ -33,8 +34,8 @@ func query(path, key, value string) string {
 	}
 	return path + "?" + url.Values{key: {value}}.Encode()
 }
-func credentials() []field {
-	return []field{input("full_name", "Full name", "text"), input("email", "Email", "email"), input("password", "Password", "password")}
+func credentials(idLabel string) []field {
+	return []field{input("full_name", "Full name", "text"), input("account_id", idLabel, "text"), input("password", "Password", "password")}
 }
 func removeRows(t *section, data []record, action string) {
 	t.Headings = append(t.Headings, "Action")
@@ -49,8 +50,12 @@ func sectionField(data []record) field { return choices("section_id", "Section",
 
 func (s screen) admin() {
 	s.page.Title = "Admin dashboard"
-	nav := []link{{"Academic setup", "academic"}, {"Accounts", "accounts"}, {"Allocations", "allocations"}, {"Routine", "routine"}, {"Notices", "notices"},
-		{"Face enrollment", "faces"}, {"Cash counter", "fees"}, {"Academic years", "years"}, {"Guardians", "guardians"}, {"Reports", "reports"}, {"Notes", "notes"}}
+	nav := []link{{"Academic setup", "academic"}}
+	if s.page.User.Role == models.Admin {
+		nav = append(nav, link{"Admissions", "admissions"})
+	}
+	nav = append(nav, link{"Accounts", "accounts"}, link{"Allocations", "allocations"}, link{"Routine", "routine"}, link{"Notices", "notices"},
+		link{"Face enrollment", "faces"}, link{"Cash counter", "fees"}, link{"Academic years", "years"}, link{"Guardians", "guardians"}, link{"Reports", "reports"}, link{"Notes", "notes"})
 	s.navigation(nav...)
 	switch s.page.View {
 	case "academic":
@@ -69,37 +74,29 @@ func (s screen) admin() {
 		b.Forms = []form{postForm("subject", "Create subject", input("name", "Subject", "text"), input("code", "Code", "text"))}
 		removeRows(&b, subjects, "delete-subject")
 		s.add(c, a, b)
+		s.manageCurriculum(selected, classes, subjects)
+	case "admissions":
+		s.admissions()
 	case "accounts":
-		teachers := s.list("teachers")
-		t := table("Teachers", []string{"Name", "Email"}, teachers, "full_name", "email")
-		t.Forms = []form{postForm("teacher", "Create teacher", credentials()...)}
+		s.manageTeachers()
 		students := s.list("students")
-		p := table("Student accounts", []string{"Name", "Email"}, students, "full_name", "email")
-		class := s.id("class_id")
-		classes := s.list("classes")
-		groups := s.list(query("sections", "class_id", class))
-		p.Forms = []form{filter("accounts", "Load class sections", choices("class_id", "Class", classes, "name"))}
-		if class != "" {
-			p.Forms = append(p.Forms, postForm("student", "Create and enroll student", append(credentials(), hidden("class_id", class), sectionField(groups), input("roll_no", "Roll number", "text"))...))
+		p := table("Student accounts", []string{"Name", "Registration number"}, students, "full_name", "registration_number")
+		if s.page.User.Role == models.Admin {
+			p.Headings = append(p.Headings, "Admission status")
+			for i, student := range students {
+				p.Rows[i].Cells = append(p.Rows[i].Cells, admissionStatusLabel(student.value("admission_status")))
+			}
+			p.Links = []link{{"Manage admissions", dashboardURL("admissions")}}
 		}
 		enrolled := s.list("enrollments")
-		s.add(t, p, table("Enrollments", []string{"Student", "Class", "Section", "Roll"}, enrolled, "full_name", "class_name", "section_name", "roll_no"))
+		s.add(p, table("Enrollments", []string{"Student", "Class", "Section", "Roll"}, enrolled, "full_name", "class_name", "section_name", "roll_no"))
 		if s.page.User.Role == models.SuperAdmin {
-			admins := table("Assistant admins", []string{"Name", "Email"}, s.list("admin/users?role=ADMIN"), "full_name", "email")
-			admins.Forms = []form{postForm("admin", "Create assistant admin", credentials()...)}
+			admins := table("Assistant admins", []string{"Name", "Admin ID"}, s.list("admin/users?role=ADMIN"), "full_name", "account_id")
+			admins.Forms = []form{postForm("admin", "Create assistant admin", credentials("Admin ID")...)}
 			s.add(admins)
 		}
 	case "allocations":
-		class := s.id("class_id")
-		items := s.list("allocations")
-		t := table("Teacher allocations", []string{"Teacher", "Class", "Section", "Subject"}, items, "teacher_name", "class_name", "section_name", "subject_name")
-		t.Forms = []form{filter("allocations", "Load class sections", choices("class_id", "Class", s.list("classes"), "name"))}
-		if class != "" {
-			t.Forms = append(t.Forms, postForm("allocation", "Assign teacher", hidden("class_id", class),
-				sectionField(s.list(query("sections", "class_id", class))), choices("teacher_id", "Teacher", s.list("teachers"), "full_name"),
-				choices("subject_id", "Subject", s.list("subjects"), "name")))
-		}
-		s.add(t)
+		s.manageAllocations()
 	case "routine":
 		data := s.list("routine")
 		t := routineTable(data, true)
@@ -134,6 +131,89 @@ func (s screen) admin() {
 	}
 }
 
+func (s screen) manageTeachers() {
+	teachers := s.list("teachers")
+	subjects := s.list("subjects")
+	t := table("Teachers", []string{"Name", "Teacher Registration ID", "Subjects", "Mobile Number", "Status", "Action"}, teachers,
+		"full_name", "account_id", "", "mobile_number", "teacher_status")
+	editedID := s.id("teacher_id")
+	var submitted record
+	if action := s.r.PathValue("action"); action == "teacher" || action == "edit-teacher" {
+		submitted = record{
+			"full_name": s.r.PostForm.Get("full_name"), "account_id": s.r.PostForm.Get("account_id"),
+			"mobile_number": s.r.PostForm.Get("mobile_number"), "teacher_status": s.r.PostForm.Get("teacher_status"),
+			"submitted_subject_ids": s.r.PostForm["subject_ids"],
+		}
+		if action == "edit-teacher" {
+			editedID = s.r.PostForm.Get("id")
+		}
+	}
+	var selected record
+	for i, teacher := range teachers {
+		_, names := teacherSubjectSelection(teacher)
+		t.Rows[i].Cells[2] = strings.Join(names, ", ")
+		status := "Active"
+		if teacher.value("teacher_status") == models.TeacherOnLeave {
+			status = "On Leave"
+		}
+		t.Rows[i].Cells[4] = status
+		t.Rows[i].Links = []link{{"Edit teacher", dashboardURL("accounts", "teacher_id", teacher.id())}}
+		if teacher.id() == editedID {
+			selected = teacher
+		}
+	}
+	if editedID == "" {
+		fields := append(teacherDetailsFields(submitted, subjects, false), input("password", "Password", "password"))
+		t.Forms = []form{postForm("teacher", "Create teacher", fields...)}
+	} else if selected != nil {
+		if submitted != nil {
+			selected = submitted
+		}
+		fields := append(teacherDetailsFields(selected, subjects, true), hidden("id", editedID), preset(options("teacher_status", "Status",
+			option{models.TeacherActive, "Active"}, option{models.TeacherOnLeave, "On Leave"}), selected.value("teacher_status")),
+			optional(input("password", "New Password", "password")))
+		s.add(section{Title: "Edit teacher", Links: []link{{"Back to teachers", dashboardURL("accounts")}},
+			Forms: []form{postForm("edit-teacher", "Save Changes", fields...)}})
+	} else if s.page.Error == "" {
+		s.page.Error = "Teacher not found"
+	}
+	s.add(t)
+}
+
+func teacherDetailsFields(teacher record, subjects []record, editing bool) []field {
+	mobile := preset(input("mobile_number", "Mobile Number", "tel"), teacher.value("mobile_number"))
+	mobile.Optional = editing
+	selected, _ := teacherSubjectSelection(teacher)
+	subject := choices("subject_ids", "Subjects (select at least one)", subjects, "name")
+	subject.Type, subject.Selected = "checkboxes", selected
+	return []field{
+		preset(input("full_name", "Teacher Name", "text"), teacher.value("full_name")),
+		preset(input("account_id", "Teacher Registration ID", "text"), teacher.value("account_id")),
+		mobile,
+		subject,
+	}
+}
+
+func teacherSubjectSelection(teacher record) (map[string]bool, []string) {
+	selected := make(map[string]bool)
+	if submitted, ok := teacher["submitted_subject_ids"].([]string); ok {
+		for _, id := range submitted {
+			selected[id] = true
+		}
+		return selected, nil
+	}
+	var names []string
+	if subjects, ok := teacher["subjects"].([]any); ok {
+		for _, subject := range subjects {
+			if item, ok := subject.(map[string]any); ok {
+				selected[val(item["id"])] = true
+				names = append(names, val(item["name"]))
+			}
+		}
+	}
+	return selected, names
+}
+
 func routineTable(data []record, staff bool) section {
 	var t section
 	if staff {
@@ -157,7 +237,7 @@ func (s screen) years() {
 	p.Forms = []form{filter("years", "Load target sections", choices("class_id", "New class", s.list("classes"), "name"))}
 	if class != "" {
 		p.Forms = append(p.Forms, postForm("promotion", "Promote student", hidden("class_id", class),
-			choices("student_id", "Student", s.list("students"), "full_name", "email"), choices("from_year_id", "From year", items, "name"),
+			choices("student_id", "Student", s.list("students"), "full_name", "registration_number"), choices("from_year_id", "From year", items, "name"),
 			choices("to_year_id", "To year", items, "name"), sectionField(s.list(query("sections", "class_id", class))), input("roll_no", "New roll", "text")))
 	}
 	s.add(t, p)
@@ -165,12 +245,13 @@ func (s screen) years() {
 
 func (s screen) manageGuardians() {
 	accounts := s.list("guardians")
-	g := table("Guardian accounts", []string{"Name", "Email"}, accounts, "full_name", "email")
-	g.Forms = []form{postForm("guardian", "Create guardian account", credentials()...)}
+	g := table("Guardian accounts", []string{"Name", "Guardian ID"}, accounts, "full_name", "account_id")
+	g.Forms = []form{postForm("guardian", "Create guardian account", credentials("Guardian ID")...)}
+	g.Text = "Guardians sign in at /guardian.html with their Guardian ID."
 	data := s.list("guardian-links")
 	t := table("Linked students", []string{"Guardian", "Student", "Class", "Section", "Action"}, data, "guardian_name", "student_name", "class_name", "section_name")
-	t.Forms = []form{postForm("guardian-link", "Link student", choices("guardian_id", "Guardian", accounts, "full_name", "email"),
-		choices("student_id", "Student", s.list("students"), "full_name", "email"))}
+	t.Forms = []form{postForm("guardian-link", "Link student", choices("guardian_id", "Guardian", accounts, "full_name", "account_id"),
+		choices("student_id", "Student", s.list("students"), "full_name", "registration_number"))}
 	for i, item := range data {
 		t.Rows[i].Forms = []form{postForm("guardian-unlink", "Unlink", hidden("guardian_id", item.value("guardian_id")), hidden("student_id", item.value("student_id")))}
 	}
@@ -194,7 +275,7 @@ func (s screen) fees(prefix string, cashier bool) {
 		}
 	}
 	if cashier {
-		t.Forms = []form{postForm("fee", "Issue fee invoice", choices("student_id", "Student", s.list("students"), "full_name", "email"),
+		t.Forms = []form{postForm("fee", "Issue fee invoice", choices("student_id", "Student", s.list("students"), "full_name", "registration_number"),
 			input("title", "Fee title", "text"), input("due_date", "Due date", "date"), input("amount", "Amount (BDT)", "text"))}
 		if len(open) > 0 {
 			t.Forms = append(t.Forms, postForm("cash", "Record cash payment", options("invoice_id", "Invoice", open...),

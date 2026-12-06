@@ -13,7 +13,7 @@ func (s screen) student() {
 	s.page.Title = "Student dashboard"
 	s.navigation(link{"Overview", "overview"}, link{"Notifications", "notifications"}, link{"Notes", "notes"}, link{"Results", "results"},
 		link{"Attendance", "attendance"}, link{"Routine", "routine"}, link{"Notices", "notices"}, link{"Homework", "homework"},
-		link{"Report card", "report"}, link{"Fees", "fees"}, link{"Profile", "profile"})
+		link{"My Subjects", "subjects"}, link{"Report card", "report"}, link{"Fees", "fees"}, link{"Profile", "profile"})
 	switch s.page.View {
 	case "overview":
 		today := dhakaNow().Weekday().String()
@@ -67,13 +67,15 @@ func (s screen) student() {
 		s.add(t)
 	case "homework":
 		s.homeworkStudent("", true)
+	case "subjects":
+		s.add(subjectsTable("My Subjects", s.list("student/subjects")))
 	case "report":
 		s.reportCard("", true)
 	case "fees":
 		s.fees("", false)
 	case "profile":
 		p := s.object("student/profile")
-		t := table("My profile", []string{"Name", "Email", "Class", "Section", "Roll"}, []record{p}, "full_name", "email", "class_name", "section_name", "roll_no")
+		t := table("My profile", []string{"Name", "Registration Number", "Class", "Section", "Roll"}, []record{p}, "full_name", "registration_number", "class_name", "section_name", "roll_no")
 		s.add(t, section{Title: "Change password", Forms: []form{postForm("password", "Change password",
 			input("current_password", "Current password", "password"), input("new_password", "New password", "password"), input("confirm_password", "Confirm new password", "password"))}})
 	}

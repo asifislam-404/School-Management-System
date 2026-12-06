@@ -25,7 +25,7 @@ if (!(Test-Path .env)) { Copy-Item .env.example .env }
 notepad .env
 ```
 
-Set `MYSQL_DSN` to `school_app:ReplaceThisDatabasePassword123@tcp(127.0.0.1:3306)/school_management?parseTime=true` with your database password. Set `SUPER_ADMIN_EMAIL` and `SUPER_ADMIN_PASSWORD` (8–72 UTF-8 bytes). To generate a random `JWT_SECRET` value, run:
+Set `MYSQL_DSN` to `school_app:ReplaceThisDatabasePassword123@tcp(127.0.0.1:3306)/school_management?parseTime=true` with your database password. Set `SUPER_ADMIN_PASSWORD` (8–72 UTF-8 bytes). `SUPER_ADMIN_ID` defaults to `SUPER-ADMIN`. To generate a random `JWT_SECRET` value, run:
 
 ```powershell
 [Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
@@ -49,15 +49,17 @@ go build ./...
 go run ./backend
 ```
 
-Open http://localhost:8080 and sign in with the configured super admin. Startup applies the numbered MySQL migrations and provisions the configured Super Admin. Go renders the login page and all role dashboards using `html/template`. The Go server embeds the HTML templates, CSS, and live Face Attendance assets from `frontend/`. Run it from the project root so it can find `.env` and uploaded PDF notes under `backend/uploads/notes/`. Use localhost or HTTPS for camera access.
+Open http://localhost:8080, choose **Admin Panel**, and sign in with `SUPER_ADMIN_ID` and `SUPER_ADMIN_PASSWORD`. Startup applies the numbered MySQL migrations and provisions the configured Super Admin. When upgrading, it assigns IDs to existing accounts that need them. Find the assigned IDs under **Accounts**, **Admissions**, and **Guardians** in the admin dashboard. Guardians sign in at `/guardian.html`.
+
+Go renders the login page and all role dashboards using `html/template`. The Go server embeds the HTML templates, CSS, and live Face Attendance assets from `frontend/`. Run it from the project root so it can find `.env` and uploaded PDF notes under `backend/uploads/notes/`. Use localhost or HTTPS for camera access.
 
 ## API
 
 | Method and path | Access |
 | --- | --- |
-| `POST /api/auth/login` | Public. Send `email` and `password` as JSON. |
+| `POST /api/auth/login` | Public. Send `password` and one identifier as JSON. Use `admin_id`, `registration_number`, `teacher_registration_id`, or `guardian_id`. |
 | `GET /api/auth/me` | All authenticated roles. |
-| `POST /api/admin/sub-admins` | SUPER_ADMIN. Send `full_name`, `email`, and `password` as JSON. |
+| `POST /api/admin/sub-admins` | SUPER_ADMIN. Send `full_name`, `account_id`, and `password` as JSON. |
 | `GET /api/admin/users?role=ADMIN` | SUPER_ADMIN and ADMIN. The role filter is optional. |
 
 Send the login response's `data.token` as `Authorization: Bearer <token>` for protected requests. Tokens expire after one hour. The initial schema seeds only the configured super admin. Use the admin dashboard to create assistant admins.

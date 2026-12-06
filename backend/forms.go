@@ -11,44 +11,54 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"school/backend/internal/middleware"
+	"school/backend/models"
 )
 
 type operation struct{ Method, Path, Fields string }
 
+const admissionFields = "full_name date_of_birth gender blood_group birth_registration_number class_id section_id roll_no academic_session academic_year academic_group previous_school_name father_name mother_name father_mobile mother_mobile guardian_name present_address permanent_address registration_number password confirm_password admission_status"
+
 var operations = map[string]operation{
-	"class":           {"POST", "classes", "name"},
-	"section":         {"POST", "sections", "name #class_id"},
-	"subject":         {"POST", "subjects", "name code"},
-	"delete-class":    {"DELETE", "classes/{id}", ""},
-	"delete-section":  {"DELETE", "sections/{id}", ""},
-	"delete-subject":  {"DELETE", "subjects/{id}", ""},
-	"teacher":         {"POST", "teachers", "full_name email password"},
-	"student":         {"POST", "students", "full_name email password #class_id #section_id roll_no"},
-	"admin":           {"POST", "admin/sub-admins", "full_name email password"},
-	"guardian":        {"POST", "guardians", "full_name email password"},
-	"guardian-link":   {"POST", "guardian-links", "#guardian_id #student_id"},
-	"guardian-unlink": {"DELETE", "guardian-links", "#guardian_id #student_id"},
-	"allocation":      {"POST", "allocations", "#teacher_id #class_id #section_id #subject_id"},
-	"routine":         {"POST", "routine", "#allocation_id #weekday starts_at ends_at"},
-	"delete-routine":  {"DELETE", "routine/{id}", ""},
-	"notice":          {"POST", "notices", "#class_id ?section_id title message"},
-	"delete-notice":   {"DELETE", "notices/{id}", ""},
-	"homework":        {"POST", "homework", "#allocation_id title instructions due_at"},
-	"feedback":        {"PUT", "homework/submissions/{id}/feedback", "feedback"},
-	"marks":           {"POST", "report-marks", "#allocation_id #student_id term #score #max_score"},
-	"year":            {"POST", "academic-years", "name starts_on ends_on"},
-	"promotion":       {"POST", "promotions", "#student_id #from_year_id #to_year_id #class_id #section_id roll_no"},
-	"fee":             {"POST", "fees", "#student_id title due_date $amount"},
-	"cash":            {"POST", "receipts", "#invoice_id $amount request_key"},
-	"password":        {"PUT", "student/password", "current_password new_password"},
-	"assessment":      {"POST", "assessments", "#allocation_id title"},
-	"answers":         {"POST", "assessments/{id}", ""},
-	"written":         {"PUT", "submissions/{id}/grade", "#written_score"},
-	"start":           {"POST", "attendance-sessions", "#allocation_id"},
-	"close":           {"PUT", "attendance-sessions/{id}/close", ""},
-	"correct":         {"PUT", "attendance-sessions/{id}/mark", "#student_id status reason"},
-	"upload-note":     {"POST", "notes", ""},
-	"upload-homework": {"POST", "homework/{id}/submit", ""},
+	"class":                {"POST", "classes", "name"},
+	"section":              {"POST", "sections", "name #class_id"},
+	"subject":              {"POST", "subjects", "name code"},
+	"delete-class":         {"DELETE", "classes/{id}", ""},
+	"delete-section":       {"DELETE", "sections/{id}", ""},
+	"delete-subject":       {"DELETE", "subjects/{id}", ""},
+	"teacher":              {"POST", "teachers", "full_name account_id mobile_number subject_ids password"},
+	"edit-teacher":         {"PUT", "teachers/{id}", "full_name account_id mobile_number subject_ids teacher_status password"},
+	"admission":            {"POST", "admin/students/admission", admissionFields},
+	"edit-admission":       {"PUT", admissionRecordsPath + "/{id}", admissionFields},
+	"admission-status":     {"PATCH", admissionRecordsPath + "/{id}/status", "admission_status"},
+	"admin":                {"POST", "admin/sub-admins", "full_name account_id password"},
+	"guardian":             {"POST", "guardians", "full_name account_id password"},
+	"guardian-link":        {"POST", "guardian-links", "#guardian_id #student_id"},
+	"guardian-unlink":      {"DELETE", "guardian-links", "#guardian_id #student_id"},
+	"allocation":           {"POST", "allocations", "#teacher_id #class_id #section_id #subject_id academic_group"},
+	"class-subject":        {"POST", "admin/class-subjects", "#class_id #subject_id academic_group"},
+	"delete-class-subject": {"DELETE", "admin/class-subjects/{id}", ""},
+	"routine":              {"POST", "routine", "#allocation_id #weekday starts_at ends_at"},
+	"delete-routine":       {"DELETE", "routine/{id}", ""},
+	"notice":               {"POST", "notices", "#class_id ?section_id title message"},
+	"delete-notice":        {"DELETE", "notices/{id}", ""},
+	"homework":             {"POST", "homework", "#allocation_id title instructions due_at"},
+	"feedback":             {"PUT", "homework/submissions/{id}/feedback", "feedback"},
+	"marks":                {"POST", "report-marks", "#allocation_id #student_id term #score #max_score"},
+	"year":                 {"POST", "academic-years", "name starts_on ends_on"},
+	"promotion":            {"POST", "promotions", "#student_id #from_year_id #to_year_id #class_id #section_id roll_no"},
+	"fee":                  {"POST", "fees", "#student_id title due_date $amount"},
+	"cash":                 {"POST", "receipts", "#invoice_id $amount request_key"},
+	"password":             {"PUT", "student/password", "current_password new_password"},
+	"assessment":           {"POST", "assessments", "#allocation_id title"},
+	"answers":              {"POST", "assessments/{id}", ""},
+	"written":              {"PUT", "submissions/{id}/grade", "#written_score"},
+	"start":                {"POST", "attendance-sessions", "#allocation_id"},
+	"close":                {"PUT", "attendance-sessions/{id}/close", ""},
+	"correct":              {"PUT", "attendance-sessions/{id}/mark", "#student_id status reason"},
+	"upload-note":          {"POST", "notes", ""},
+	"upload-homework":      {"POST", "homework/{id}/submit", ""},
 }
 
 func positiveID(value string) bool {
@@ -93,6 +103,11 @@ func (ui UI) submit(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	admissionAction := action == "admission" || action == "edit-admission" || action == "admission-status"
+	if admissionAction && user.Role != models.Admin {
+		middleware.Write(w, http.StatusForbidden, nil, middleware.AdmissionAccessError)
+		return
+	}
 	size := int64(128 << 10)
 	if action == "upload-note" {
 		size = 16 << 20
@@ -102,6 +117,10 @@ func (ui UI) submit(w http.ResponseWriter, r *http.Request) {
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, size)
 	if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
+		if admissionAction {
+			middleware.Write(w, http.StatusUnsupportedMediaType, nil, "Admissions does not accept file uploads")
+			return
+		}
 		err = r.ParseMultipartForm(256 << 10)
 		if r.MultipartForm != nil {
 			defer r.MultipartForm.RemoveAll()
@@ -129,6 +148,18 @@ func (ui UI) submit(w http.ResponseWriter, r *http.Request) {
 	}
 	err = ui.applyForm(r, action, op, "/api/"+path)
 	if err != nil {
+		if (action == "teacher" || action == "edit-teacher") && isAdmin(user.Role) {
+			p := page{User: user, CSRF: ui.csrf(r), View: "accounts", Error: err.Error()}
+			(screen{ui, r, &p}).admin()
+			ui.render(w, http.StatusBadRequest, p)
+			return
+		}
+		if admissionAction {
+			p := page{User: user, CSRF: ui.csrf(r), View: "admissions", Error: err.Error()}
+			(screen{ui, r, &p}).admin()
+			ui.render(w, http.StatusBadRequest, p)
+			return
+		}
 		back := dashboardURL(view)
 		if context := r.FormValue("_detail"); positiveID(context) {
 			back = dashboardURL(view, "id", context)
@@ -137,6 +168,17 @@ func (ui UI) submit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	query := url.Values{"view": {view}, "saved": {"1"}}
+	if classID := r.FormValue("_class_id"); (action == "class-subject" || action == "delete-class-subject") && positiveID(classID) {
+		query.Set("class_id", classID)
+	}
+	if admissionAction {
+		query.Set("view", "admissions")
+		if action != "admission" {
+			for name, values := range admissionFilters(r) {
+				query[name] = values
+			}
+		}
+	}
 	if context := r.FormValue("_detail"); positiveID(context) {
 		query.Set("id", context)
 	}
@@ -147,20 +189,32 @@ func (ui UI) submit(w http.ResponseWriter, r *http.Request) {
 }
 
 func (ui UI) applyForm(r *http.Request, action string, op operation, path string) error {
+	if action == "admission" || action == "edit-admission" {
+		return ui.submitAdmission(r, op, path)
+	}
 	if action == "upload-note" || action == "upload-homework" {
 		return ui.upload(r, path)
 	}
 	data := map[string]any{}
 	for _, raw := range strings.Fields(op.Fields) {
+		if raw == "subject_ids" {
+			ids := make([]uint64, 0, len(r.PostForm[raw]))
+			for _, value := range r.PostForm[raw] {
+				id, err := strconv.ParseUint(value, 10, 64)
+				if err != nil || id == 0 {
+					return fmt.Errorf("select valid subjects for the teacher")
+				}
+				ids = append(ids, id)
+			}
+			data[raw] = ids
+			continue
+		}
 		key := strings.TrimLeft(raw, "#?$")
 		value := r.FormValue(key)
 		switch raw[0] {
 		case '#', '?':
 			if value == "" && raw[0] == '?' {
 				data[key] = nil
-				continue
-			}
-			if value == "" && action == "student" {
 				continue
 			}
 			n, err := strconv.ParseUint(value, 10, 64)
@@ -175,13 +229,12 @@ func (ui UI) applyForm(r *http.Request, action string, op operation, path string
 			}
 			data[key] = n
 		default:
-			if action == "student" && key == "roll_no" && value == "" {
-				continue
-			}
 			data[key] = value
 		}
 	}
 	switch action {
+	case "class-subject":
+		data["is_optional"] = r.PostForm.Get("is_optional") == "true"
 	case "assessment":
 		questions, err := parseQuestions(r)
 		if err != nil {
@@ -221,6 +274,53 @@ func (ui UI) applyForm(r *http.Request, action string, op operation, path string
 		}
 	}
 	return ui.call(r, op.Method, path, data, nil)
+}
+
+func (ui UI) submitAdmission(r *http.Request, op operation, path string) error {
+	session := r.PostForm.Get("academic_session")
+	year := r.PostForm.Get("academic_year")
+	if year == "" {
+		var err error
+		session, year, err = manualAdmissionYear(session)
+		if err != nil {
+			return err
+		}
+	}
+	payload := make(map[string]any)
+	for _, name := range strings.Fields(op.Fields) {
+		if r.PostForm.Has(name) {
+			payload[name] = r.PostForm.Get(name)
+		}
+	}
+	payload["academic_session"] = session
+	for name, value := range map[string]string{"class_id": r.PostForm.Get("class_id"), "section_id": r.PostForm.Get("section_id"), "academic_year": year} {
+		id, err := strconv.ParseUint(value, 10, 64)
+		if err != nil || id == 0 {
+			return fmt.Errorf("provide a valid %s", strings.ReplaceAll(name, "_", " "))
+		}
+		payload[name] = id
+	}
+	return ui.call(r, op.Method, path, payload, nil)
+}
+
+func manualAdmissionYear(session string) (string, string, error) {
+	session = strings.TrimSpace(session)
+	if session == "" {
+		session = models.DefaultAdmissionSession
+	}
+	start, end, hasRange := strings.Cut(strings.ReplaceAll(session, "–", "-"), "-")
+	start, end = strings.TrimSpace(start), strings.TrimSpace(end)
+	startYear, err := strconv.Atoi(start)
+	if err == nil && len(start) == 4 && startYear >= 1000 {
+		if !hasRange {
+			return start, start, nil
+		}
+		endYear, err := strconv.Atoi(end)
+		if err == nil && len(end) == 4 && endYear == startYear+1 {
+			return start + "–" + end, end, nil
+		}
+	}
+	return "", "", fmt.Errorf("enter an academic year like 2026–2027")
 }
 
 func parseQuestions(r *http.Request) ([]record, error) {

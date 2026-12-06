@@ -3,15 +3,19 @@
   <section class="login-card" aria-labelledby="login-title">
     <div class="brand"><span class="brand-mark" aria-hidden="true">SM</span><span>School Management</span></div>
     <header class="login-heading">
-      <h1 id="login-title">Sign in</h1>
-      <p>Use your school email and password to access your dashboard.</p>
+      <h1 id="login-title">{{if .LoginOptions}}Sign in{{else}}Guardian Account{{end}}</h1>
     </header>
+    {{if .LoginOptions}}<nav class="login-options" aria-label="Account type">
+      {{range .LoginOptions}}<a href="/?account={{.Key}}"{{if and $.LoginChoice (eq .Key $.LoginChoice.Key)}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}
+    </nav>{{end}}
     {{if .Error}}<p class="alert" role="alert">{{.Error}}</p>{{end}}
-    <form method="post" action="/login">
-      <label for="email">Email address<input id="email" name="email" type="email" autocomplete="username" required></label>
+    {{with .LoginChoice}}<form method="post" action="/login">
+      <input type="hidden" name="account" value="{{.Key}}">
+      <label for="login-identifier">{{.FieldLabel}}<input id="login-identifier" name="{{.Field}}" value="{{$.LoginIdentifier}}" autocomplete="username" maxlength="80" required></label>
       <label for="password">Password<input id="password" name="password" type="password" autocomplete="current-password" required></label>
       <button>Sign in</button>
-    </form>
+    </form>{{end}}
+    {{if not .LoginOptions}}<a href="/">School sign-in options</a>{{end}}
   </section>
   <aside class="login-brand" aria-label="About the school portal">
     <div class="login-intro">

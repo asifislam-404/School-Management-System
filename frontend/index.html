@@ -16,13 +16,13 @@
 
 {{define "content"}}<header class="page-heading"><h1 id="page-title" tabindex="-1">{{.Title}}</h1></header>
 {{if .Error}}<p class="alert" role="alert">{{.Error}}</p>{{end}}{{if .Message}}<p class="notice" role="status">{{.Message}}</p>{{end}}
-{{range .Sections}}<section class="card"><h2>{{.Title}}</h2>{{if .Text}}<p class="description">{{.Text}}</p>{{end}}
+{{range .Sections}}<section class="card"{{if .ID}} id="{{.ID}}"{{end}}><h2>{{.Title}}</h2>{{if .Text}}<p class="description">{{.Text}}</p>{{end}}
 {{range .Links}}<p><a href="{{.URL}}">{{.Label}}</a></p>{{end}}
 {{range .Forms}}{{template "form" (formData $ .)}}{{end}}
 {{if .Headings}}{{if .Rows}}<div class="records"><table><thead><tr>{{range .Headings}}<th scope="col">{{.}}</th>{{end}}</tr></thead>
-<tbody>{{range .Rows}}<tr>{{range .Cells}}<td>{{.}}</td>{{end}}{{if or .Links .Forms}}<td>
+<tbody>{{range .Rows}}<tr>{{range .Cells}}<td>{{.}}</td>{{end}}{{if .Status}}<td><span class="status-badge" data-status="{{.Status}}">{{.Status}}</span></td>{{end}}{{if or .Links .Forms}}<td>
 {{range .Links}}<a href="{{.URL}}">{{.Label}}</a> {{end}}{{range .Forms}}{{template "form" (formData $ .)}}{{end}}
-</td>{{end}}</tr>{{end}}</tbody></table></div>{{else}}<p class="empty">No records yet.</p>{{end}}{{end}}
+</td>{{end}}</tr>{{end}}</tbody></table></div>{{else}}<p class="empty">{{if .EmptyText}}{{.EmptyText}}{{else}}No records yet.{{end}}</p>{{end}}{{end}}
 {{if .Camera}}<div id="face-camera" data-enrollment="{{.Enrollment}}" data-session="{{.CameraID}}">
 {{if .Enrollment}}<label>Enrolled student <select id="camera-student" required><option value="">Select a student</option>{{range .CameraChoices}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select></label>{{end}}
 <button type="button" id="camera-start">Start camera</button> <button type="button" id="camera-stop">Stop camera</button>
@@ -32,12 +32,22 @@
 </section>{{end}}{{end}}
 
 
-{{define "form"}}<form action="{{.Form.Action}}" method="{{.Form.Method}}" {{if eq .Form.Method "post"}}enctype="multipart/form-data"{{end}}>
+{{define "form"}}<form action="{{.Form.Action}}" method="{{.Form.Method}}" {{if .Form.Groups}}class="admission-form"{{end}} {{if .Form.Multipart}}enctype="multipart/form-data"{{end}}>
 {{if eq .Form.Method "post"}}<input type="hidden" name="_csrf" value="{{.Page.CSRF}}"><input type="hidden" name="_view" value="{{.Page.View}}">{{end}}
-{{range .Form.Fields}}{{if eq .Type "hidden"}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{else}}
+{{range .Form.Fields}}{{template "field" .}}{{end}}
+{{range .Form.Groups}}<fieldset{{if $.Form.Disabled}} disabled{{end}}><legend>{{.Label}}</legend><div class="admission-fields">
+{{range .Fields}}{{template "field" .}}{{end}}
+</div></fieldset>{{end}}
+<button{{if .Form.Disabled}} disabled{{end}}>{{.Form.Label}}</button></form>{{end}}
+
+{{define "field"}}{{if eq .Type "hidden"}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">
+{{else if eq .Type "checkboxes"}}<fieldset class="subject-options"><legend>{{.Label}}</legend><div>
+{{range .Options}}<label><input type="checkbox" name="{{$.Name}}" value="{{.Value}}" {{if index $.Selected .Value}}checked{{end}}>{{.Label}}</label>{{end}}
+</div></fieldset>{{else}}
 <label>{{.Label}}
-{{if eq .Type "select"}}<select name="{{.Name}}" {{if not .Optional}}required{{end}}><option value="">Select an option</option>
+{{if eq .Type "select"}}<select name="{{.Name}}" {{if not .Optional}}required{{end}}{{if .Disabled}} disabled{{end}}><option value="">Select an option</option>
 {{$value := .Value}}{{range .Options}}<option value="{{.Value}}" {{if eq .Value $value}}selected{{end}}>{{.Label}}</option>{{end}}</select>
 {{else if eq .Type "textarea"}}<textarea name="{{.Name}}" {{if not .Optional}}required{{end}}>{{.Value}}</textarea>
+{{else if eq .Type "file"}}<input type="file" name="{{.Name}}" {{if .Accept}}accept="{{.Accept}}"{{end}} {{if not .Optional}}required{{end}}>
+{{else if eq .Type "display"}}<input type="text" value="{{.Value}}" readonly>
 {{else}}<input type="{{.Type}}" name="{{.Name}}" value="{{.Value}}" {{if not .Optional}}required{{end}}>{{end}}</label>{{end}}{{end}}
-<button>{{.Form.Label}}</button></form>{{end}}

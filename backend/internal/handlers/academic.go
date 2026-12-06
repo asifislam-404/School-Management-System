@@ -6,7 +6,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"net/mail"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -70,16 +70,23 @@ func optionalID(w http.ResponseWriter, value string) (uint64, bool) {
 }
 
 func (api API) list(w http.ResponseWriter, r *http.Request, query string, args ...any) {
-	rows, err := api.DB.QueryContext(r.Context(), query, args...)
+	records, err := api.queryRecords(r, query, args...)
 	if err != nil {
 		internalError(w, err)
 		return
 	}
+	middleware.Write(w, http.StatusOK, records, "")
+}
+
+func (api API) queryRecords(r *http.Request, query string, args ...any) ([]map[string]any, error) {
+	rows, err := api.DB.QueryContext(r.Context(), query, args...)
+	if err != nil {
+		return nil, err
+	}
 	defer rows.Close()
 	columns, err := rows.Columns()
 	if err != nil {
-		internalError(w, err)
-		return
+		return nil, err
 	}
 	records := make([]map[string]any, 0)
 	values := make([]any, len(columns))
@@ -89,8 +96,7 @@ func (api API) list(w http.ResponseWriter, r *http.Request, query string, args .
 	}
 	for rows.Next() {
 		if err := rows.Scan(targets...); err != nil {
-			internalError(w, err)
-			return
+			return nil, err
 		}
 		record := make(map[string]any, len(columns))
 		for i, column := range columns {
@@ -102,11 +108,7 @@ func (api API) list(w http.ResponseWriter, r *http.Request, query string, args .
 		}
 		records = append(records, record)
 	}
-	if err := rows.Err(); err != nil {
-		internalError(w, err)
-		return
-	}
-	middleware.Write(w, http.StatusOK, records, "")
+	return records, rows.Err()
 }
 
 func mutation(w http.ResponseWriter, result sql.Result, err error, method string) {
@@ -203,7 +205,11 @@ func (api API) Catalog(resource string) http.HandlerFunc {
 func (api API) Accounts(role string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet {
-			api.list(w, r, "SELECT id, full_name, email, role, created_at FROM users WHERE role = ? ORDER BY full_name", role)
+			if role == models.Teacher {
+				api.listTeachers(w, r)
+				return
+			}
+			api.list(w, r, "SELECT id, full_name, email, account_id, registration_number, role, created_at FROM users WHERE role = ? ORDER BY full_name", role)
 			return
 		}
 		id, ok := optionalID(w, r.PathValue("id"))
@@ -217,26 +223,55 @@ func (api API) Accounts(role string) http.HandlerFunc {
 			return
 		}
 		var input struct {
-			credentials
-			ClassID   uint64 `json:"class_id"`
-			SectionID uint64 `json:"section_id"`
-			RollNo    string `json:"roll_no"`
+			FullName      string   `json:"full_name"`
+			AccountID     string   `json:"account_id"`
+			Password      string   `json:"password"`
+			MobileNumber  *string  `json:"mobile_number"`
+			TeacherStatus *string  `json:"teacher_status"`
+			SubjectID     *uint64  `json:"subject_id"`
+			SubjectIDs    []uint64 `json:"subject_ids"`
 		}
 		if !readJSON(w, r, &input) {
 			return
 		}
 		input.FullName = strings.TrimSpace(input.FullName)
-		input.Email = strings.ToLower(strings.TrimSpace(input.Email))
-		input.RollNo = strings.TrimSpace(input.RollNo)
-		address, err := mail.ParseAddress(input.Email)
-		hasEnrollment := input.ClassID != 0 || input.SectionID != 0 || input.RollNo != ""
-		if err != nil || address.Address != input.Email || len(input.Email) > 254 || !validText(input.FullName, 150) ||
-			((r.Method == http.MethodPost || input.Password != "") && (len(input.Password) < 8 || len(input.Password) > 72)) ||
-			(hasEnrollment && (r.Method != http.MethodPost || role != models.Student || input.ClassID == 0 || input.SectionID == 0 || !validText(input.RollNo, 50))) {
-			badRequest(w, "Provide valid account and enrollment fields")
+		input.AccountID = strings.TrimSpace(input.AccountID)
+		creating := r.Method == http.MethodPost
+		if !validText(input.AccountID, 80) || !validText(input.FullName, 150) ||
+			((creating || input.Password != "") && (len(input.Password) < 8 || len(input.Password) > 72)) {
+			badRequest(w, "Provide a name, valid account ID, and password (8–72 bytes for a new password)")
+			return
+		}
+		if role == models.Teacher {
+			if input.SubjectIDs == nil && input.SubjectID != nil {
+				input.SubjectIDs = []uint64{*input.SubjectID}
+			}
+			if ((creating || input.SubjectIDs != nil) && len(input.SubjectIDs) == 0) || slices.Contains(input.SubjectIDs, 0) {
+				badRequest(w, "Select at least one valid subject for the teacher")
+				return
+			}
+			if input.MobileNumber != nil {
+				*input.MobileNumber = strings.TrimSpace(*input.MobileNumber)
+			}
+			if (creating && (input.MobileNumber == nil || *input.MobileNumber == "")) ||
+				(input.MobileNumber != nil && *input.MobileNumber != "" && !validMobileNumber(*input.MobileNumber)) {
+				badRequest(w, "Enter a valid teacher mobile number")
+				return
+			}
+			if input.TeacherStatus == nil && creating {
+				status := models.TeacherActive
+				input.TeacherStatus = &status
+			}
+			if input.TeacherStatus != nil && !models.ValidTeacherStatus(*input.TeacherStatus) {
+				badRequest(w, "Select Active or On Leave for the teacher")
+				return
+			}
+		} else if input.MobileNumber != nil || input.TeacherStatus != nil || input.SubjectID != nil || input.SubjectIDs != nil {
+			badRequest(w, "Mobile number, teacher status, and subject are available for teacher accounts")
 			return
 		}
 		var hash []byte
+		var err error
 		if input.Password != "" {
 			hash, err = bcrypt.GenerateFromPassword([]byte(input.Password), bcrypt.DefaultCost)
 			if err != nil {
@@ -244,39 +279,67 @@ func (api API) Accounts(role string) http.HandlerFunc {
 				return
 			}
 		}
-		if r.Method == http.MethodPut {
-			result, err := api.DB.ExecContext(ctx, "UPDATE users SET full_name = ?, email = ?, password_hash = COALESCE(?, password_hash) WHERE id = ? AND role = ?", input.FullName, input.Email, hash, id, role)
-			mutation(w, result, err, r.Method)
-			return
-		}
-		tx, err := api.DB.BeginTx(ctx, nil)
-		if err != nil {
-			internalError(w, err)
-			return
-		}
-		defer tx.Rollback()
-		result, err := tx.ExecContext(ctx, "INSERT INTO users (full_name, email, password_hash, role) VALUES (?, ?, ?, ?)", input.FullName, input.Email, hash, role)
-		if err != nil {
-			databaseError(w, err)
-			return
-		}
-		if hasEnrollment {
-			userID, err := result.LastInsertId()
+		exec := api.DB.ExecContext
+		var tx *sql.Tx
+		if input.SubjectIDs != nil {
+			tx, err = api.DB.BeginTx(ctx, nil)
 			if err != nil {
 				internalError(w, err)
 				return
 			}
-			if _, err = tx.ExecContext(ctx, "INSERT INTO student_profiles (user_id, class_id, section_id, roll_no) VALUES (?, ?, ?, ?)", userID, input.ClassID, input.SectionID, input.RollNo); err != nil {
-				databaseError(w, err)
-				return
-			}
+			defer tx.Rollback()
+			exec = tx.ExecContext
 		}
-		if err = tx.Commit(); err != nil {
+		if r.Method == http.MethodPut {
+			result, err := exec(ctx, `UPDATE users SET full_name = ?, account_id = ?, password_hash = COALESCE(?, password_hash),
+ mobile_number = COALESCE(?, mobile_number), teacher_status = COALESCE(?, teacher_status) WHERE id = ? AND role = ?`,
+				input.FullName, input.AccountID, hash, input.MobileNumber, input.TeacherStatus, id, role)
+			if err == nil && tx != nil {
+				matched, countErr := result.RowsAffected()
+				if countErr != nil {
+					internalError(w, countErr)
+					return
+				}
+				if matched != 0 && !saveTeacherSubjects(w, r, tx, id, input.SubjectIDs) {
+					return
+				}
+			}
+			mutation(w, result, err, r.Method)
+			return
+		}
+		result, err := exec(ctx, `INSERT INTO users (full_name, account_id, password_hash, role, mobile_number, teacher_status)
+ VALUES (?, ?, ?, ?, ?, ?)`, input.FullName, input.AccountID, hash, role, input.MobileNumber, input.TeacherStatus)
+		if err != nil {
+			databaseError(w, err)
+			return
+		}
+		created, err := result.LastInsertId()
+		if err != nil {
 			internalError(w, err)
 			return
 		}
-		mutation(w, result, nil, r.Method)
+		if tx != nil && !saveTeacherSubjects(w, r, tx, uint64(created), input.SubjectIDs) {
+			return
+		}
+		middleware.Write(w, http.StatusCreated, map[string]any{"id": created, "full_name": input.FullName, "account_id": input.AccountID, "role": role}, "")
 	}
+}
+
+func validMobileNumber(value string) bool {
+	if len(value) > 30 {
+		return false
+	}
+	digits := 0
+	for i, c := range value {
+		switch {
+		case c >= '0' && c <= '9':
+			digits++
+		case c == '+' && i == 0, c == ' ', c == '-', c == '(', c == ')':
+		default:
+			return false
+		}
+	}
+	return digits >= 7 && digits <= 15
 }
 
 func (api API) Enrollments(w http.ResponseWriter, r *http.Request) {
@@ -335,6 +398,7 @@ func (api API) Allocations(w http.ResponseWriter, r *http.Request) {
 		ClassID   uint64 `json:"class_id"`
 		SectionID uint64 `json:"section_id"`
 		SubjectID uint64 `json:"subject_id"`
+		Group     string `json:"academic_group"`
 	}
 	if !readJSON(w, r, &input) {
 		return
@@ -343,9 +407,23 @@ func (api API) Allocations(w http.ResponseWriter, r *http.Request) {
 		badRequest(w, "Select a teacher, class, section, and subject")
 		return
 	}
+	name, ok := api.className(w, r, input.ClassID)
+	if !ok {
+		return
+	}
+	grade := models.AdmissionGrade(name)
+	if (grade == 9 && !models.ValidAcademicGroup(input.Group)) || (input.Group != "" && (grade < 9 || !models.ValidAcademicGroup(input.Group))) {
+		badRequest(w, "Select a valid academic group for the class")
+		return
+	}
 	result, err := api.DB.ExecContext(r.Context(), `INSERT INTO teacher_allocations (teacher_id, class_id, section_id, subject_id)
-  SELECT id, ?, ?, ? FROM users WHERE id = ? AND role = ?`, input.ClassID, input.SectionID, input.SubjectID, input.TeacherID, models.Teacher)
-	mutation(w, result, err, r.Method)
+ SELECT u.id, ?, ?, ? FROM users u JOIN teacher_subjects ts ON ts.teacher_id = u.id AND ts.subject_id = ?
+ WHERE u.id = ? AND u.role = ? AND (
+  EXISTS (SELECT 1 FROM class_subjects cs WHERE cs.class_id = ? AND cs.subject_id = ? AND (cs.academic_group IS NULL OR cs.academic_group = ?))
+  OR (? AND NOT EXISTS (SELECT 1 FROM class_subjects WHERE class_id = ?)))`,
+		input.ClassID, input.SectionID, input.SubjectID, input.SubjectID, input.TeacherID, models.Teacher,
+		input.ClassID, input.SubjectID, input.Group, grade == 0 || grade == 10, input.ClassID)
+	portalInsert(w, result, err, "Select a subject offered by the class and group and a teacher assigned to that subject")
 }
 
 func (api API) TeacherAllocations(w http.ResponseWriter, r *http.Request) {

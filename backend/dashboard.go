@@ -24,21 +24,34 @@ type record map[string]any
 type option struct{ Value, Label string }
 type field struct {
 	Name, Label, Type, Value string
+	Accept                   string
 	Options                  []option
+	Selected                 map[string]bool
 	Optional                 bool
+	Disabled                 bool
 }
 type form struct {
 	Action, Label, Method string
 	Fields                []field
+	Groups                []fieldGroup
+	Disabled              bool
+	Multipart             bool
+}
+type fieldGroup struct {
+	Label  string
+	Fields []field
 }
 type link struct{ Label, URL string }
 type row struct {
-	Cells []string
-	Links []link
-	Forms []form
+	Cells  []string
+	Status string
+	Links  []link
+	Forms  []form
 }
 type section struct {
+	ID                 string
 	Title, Text        string
+	EmptyText          string
 	Headings           []string
 	Rows               []row
 	Forms              []form
@@ -53,6 +66,36 @@ type page struct {
 	Nav                               []link
 	Sections                          []section
 	Login                             bool
+	LoginOptions                      []loginOption
+	LoginChoice                       *loginOption
+	LoginIdentifier                   string
+}
+
+type loginOption struct{ Key, Label, Field, FieldLabel string }
+
+var loginOptions = []loginOption{
+	{"admin", "Admin Panel", "admin_id", "Admin ID"},
+	{"student", "Student Account", "registration_number", "Registration Number"},
+	{"teacher", "Teacher Account", "teacher_registration_id", "Teacher Registration ID"},
+}
+
+var guardianLogin = loginOption{"guardian", "Guardian Account", "guardian_id", "Guardian ID"}
+
+func findLoginOption(key string) *loginOption {
+	for _, option := range loginOptions {
+		if option.Key == key {
+			return &option
+		}
+	}
+	return nil
+}
+
+func signInPage(choice *loginOption) page {
+	p := page{Title: "School Management", Login: true, LoginChoice: choice}
+	if choice == nil || choice.Key != guardianLogin.Key {
+		p.LoginOptions = loginOptions
+	}
+	return p
 }
 
 type UI struct {
@@ -73,9 +116,10 @@ func registerDashboard(mux *http.ServeMux, secret []byte) {
 	mux.HandleFunc("GET /{$}", ui.home)
 	mux.HandleFunc("GET /index.html", ui.home)
 	mux.HandleFunc("GET /login.html", ui.home)
+	mux.HandleFunc("GET /guardian.html", ui.home)
 	mux.HandleFunc("POST /login", ui.login)
 	mux.HandleFunc("GET /dashboard", ui.dashboard)
-	for _, path := range []string{"/student.html", "/teacher.html", "/admin.html", "/guardian.html"} {
+	for _, path := range []string{"/student.html", "/teacher.html", "/admin.html"} {
 		mux.HandleFunc("GET "+path, func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, "/dashboard", http.StatusSeeOther) })
 	}
 	mux.HandleFunc("POST /logout", ui.logout)
@@ -180,7 +224,13 @@ func (ui UI) home(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	ui.render(w, http.StatusOK, page{Title: "School Management", Login: true})
+	choice := findLoginOption(r.URL.Query().Get("account"))
+	if r.URL.Path == "/guardian.html" {
+		choice = &guardianLogin
+	} else if choice == nil && r.URL.Query().Get("student") == "1" {
+		choice = findLoginOption("student")
+	}
+	ui.render(w, http.StatusOK, signInPage(choice))
 }
 
 func (ui UI) login(w http.ResponseWriter, r *http.Request) {
@@ -200,10 +250,24 @@ func (ui UI) login(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid form", 400)
 		return
 	}
+	key := r.PostForm.Get("account")
+	choice := findLoginOption(key)
+	if key == guardianLogin.Key {
+		choice = &guardianLogin
+	}
+	if choice == nil {
+		p := signInPage(nil)
+		p.Error = "Select an account to sign in"
+		ui.render(w, http.StatusBadRequest, p)
+		return
+	}
+	identifier := r.PostForm.Get(choice.Field)
 	var result struct{ Token string }
-	err := ui.call(r, http.MethodPost, "/api/auth/login", map[string]string{"email": r.FormValue("email"), "password": r.FormValue("password")}, &result)
+	err := ui.call(r, http.MethodPost, "/api/auth/login", map[string]string{choice.Field: identifier, "password": r.PostForm.Get("password")}, &result)
 	if err != nil {
-		ui.render(w, http.StatusUnauthorized, page{Title: "School Management", Login: true, Error: err.Error()})
+		p := signInPage(choice)
+		p.Error, p.LoginIdentifier = err.Error(), identifier
+		ui.render(w, http.StatusUnauthorized, p)
 		return
 	}
 	setSession(w, r, result.Token, 3600)
@@ -289,7 +353,8 @@ func options(name, label string, items ...option) field {
 	return field{Name: name, Label: label, Type: "select", Options: items}
 }
 func postForm(action, label string, fields ...field) form {
-	return form{Action: "/form/" + action, Label: label, Method: "post", Fields: fields}
+	return form{Action: "/form/" + action, Label: label, Method: "post", Fields: fields,
+		Multipart: action == "upload-note" || action == "upload-homework"}
 }
 func filter(view, label string, fields ...field) form {
 	return form{Action: "/dashboard", Label: label, Method: "get", Fields: append([]field{hidden("view", view)}, fields...)}
@@ -318,7 +383,26 @@ func (ui UI) dashboard(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 		return
 	}
-	p := page{User: user, CSRF: ui.csrf(r), Title: "School dashboard", View: r.URL.Query().Get("view")}
+	view := r.URL.Query().Get("view")
+	if view == "admissions" {
+		if user.Role != models.Admin {
+			http.Redirect(w, r, "/dashboard", http.StatusSeeOther)
+			return
+		}
+		params, filters := r.URL.Query(), admissionFilters(r)
+		cleaned := false
+		for _, name := range []string{"status", "class_id", "section"} {
+			if params.Has(name) && !filters.Has(name) {
+				params.Del(name)
+				cleaned = true
+			}
+		}
+		if cleaned {
+			http.Redirect(w, r, "/dashboard?"+params.Encode(), http.StatusSeeOther)
+			return
+		}
+	}
+	p := page{User: user, CSRF: ui.csrf(r), Title: "School dashboard", View: view}
 	if r.URL.Query().Get("saved") == "1" {
 		p.Message = "Saved."
 	}

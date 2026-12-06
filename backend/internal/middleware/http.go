@@ -2,7 +2,9 @@ package middleware
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
+	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -19,6 +21,8 @@ type Claims struct {
 }
 
 type contextKey struct{}
+
+const AdmissionAccessError = "Only ADMIN can access admissions"
 
 func Write(w http.ResponseWriter, status int, data any, message string) {
 	w.Header().Set("Content-Type", "application/json")
@@ -76,6 +80,10 @@ func Authenticate(secret []byte, next http.Handler) http.Handler {
 }
 
 func RequireRoles(roles ...string) func(http.Handler) http.Handler {
+	return RequireRolesWithMessage("Access denied", roles...)
+}
+
+func RequireRolesWithMessage(message string, roles ...string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			claims := Current(r)
@@ -89,9 +97,31 @@ func RequireRoles(roles ...string) func(http.Handler) http.Handler {
 					return
 				}
 			}
-			Write(w, http.StatusForbidden, nil, "Access denied")
+			Write(w, http.StatusForbidden, nil, message)
 		})
 	}
+}
+
+func RequireActiveStudent(db *sql.DB, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		claims := Current(r)
+		if claims.Role == models.Student {
+			var active bool
+			err := db.QueryRowContext(r.Context(), `SELECT EXISTS (SELECT 1 FROM users u
+ LEFT JOIN student_admissions a ON a.student_id = u.id WHERE u.id = ? AND u.role = ?
+ AND COALESCE(a.admission_status, ?) = ?)`, claims.UserID, models.Student, models.AdmissionApproved, models.AdmissionApproved).Scan(&active)
+			if err != nil {
+				log.Printf("Check student account status: %v", err)
+				Write(w, http.StatusInternalServerError, nil, "Internal server error")
+				return
+			}
+			if !active {
+				Write(w, http.StatusUnauthorized, nil, "Student account is inactive")
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func CORS(origin string, next http.Handler) http.Handler {
@@ -100,7 +130,7 @@ func CORS(origin string, next http.Handler) http.Handler {
 		if origin != "" && r.Header.Get("Origin") == origin {
 			w.Header().Set("Access-Control-Allow-Origin", origin)
 			w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
-			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
 		}
 		if r.Method == http.MethodOptions && r.Header.Get("Access-Control-Request-Method") != "" {
 			w.WriteHeader(http.StatusNoContent)

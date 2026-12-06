@@ -32,12 +32,12 @@ func (api API) StudentAttendance(w http.ResponseWriter, r *http.Request) {
 }
 
 func (api API) StudentProfile(w http.ResponseWriter, r *http.Request) {
-	var name, email string
+	var name, email, registrationNumber string
 	var class, section, roll sql.NullString
-	err := api.DB.QueryRowContext(r.Context(), `SELECT u.full_name,u.email,c.name,s.name,p.roll_no FROM users u
+	err := api.DB.QueryRowContext(r.Context(), `SELECT u.full_name,COALESCE(u.email,''),COALESCE(u.registration_number,''),c.name,s.name,p.roll_no FROM users u
  LEFT JOIN student_profiles p ON p.user_id=u.id LEFT JOIN classes c ON c.id=p.class_id
  LEFT JOIN sections s ON s.id=p.section_id WHERE u.id=? AND u.role=?`, middleware.Current(r).UserID, models.Student).
-		Scan(&name, &email, &class, &section, &roll)
+		Scan(&name, &email, &registrationNumber, &class, &section, &roll)
 	if errors.Is(err, sql.ErrNoRows) {
 		forbidden(w)
 		return
@@ -46,7 +46,8 @@ func (api API) StudentProfile(w http.ResponseWriter, r *http.Request) {
 		internalError(w, err)
 		return
 	}
-	middleware.Write(w, http.StatusOK, map[string]string{"full_name": name, "email": email, "class_name": class.String, "section_name": section.String, "roll_no": roll.String}, "")
+	middleware.Write(w, http.StatusOK, map[string]string{"full_name": name, "email": email, "registration_number": registrationNumber,
+		"class_name": class.String, "section_name": section.String, "roll_no": roll.String}, "")
 }
 
 func (api API) ChangePassword(w http.ResponseWriter, r *http.Request) {
