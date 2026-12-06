@@ -1,3 +1,6 @@
-/.env
-/backend/uploads/
-/.mysql-local/
+.env
+backend/server
+backend/server.exe
+backend/data/
+.vscode/
+.DS_Store
