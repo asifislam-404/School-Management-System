@@ -1,0 +1,274 @@
+/* Terasree Kali Narayan Institution - main stylesheet
+   colours taken from the school gate: green trees, red walls, white paint */
+
+:root {
+  --green: #1f4d3a;
+  --green-2: #2d6a50;
+  --red: #9e2b25;
+  --paper: #f6f3ea;
+  --line: #d9d3c3;
+  --ink: #23211c;
+  --soft: #6b665a;
+  --white: #fff;
+}
+
+* { box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 16px/1.6 "Source Sans 3", "Hind Siliguri", Arial, sans-serif;
+}
+body.locked { overflow: hidden; }
+
+[lang="bn"] { font-family: "Hind Siliguri", sans-serif; }
+
+a { color: var(--green-2); }
+a:hover { color: var(--red); }
+
+h1, h2, h3, h4 { font-family: Merriweather, Georgia, serif; line-height: 1.3; margin: 0 0 .5em; }
+h2 { font-size: 1.45rem; color: var(--green); }
+h3 { font-size: 1.08rem; }
+h4 { font-size: 1rem; }
+p { margin: 0 0 1em; }
+
+img { max-width: 100%; display: block; }
+
+.wrap { width: min(1140px, 100% - 32px); margin: 0 auto; }
+.muted { color: var(--soft); }
+.tiny { font-size: .86rem; color: var(--soft); margin: 10px 0 0; }
+.right { text-align: right; }
+.print-only { display: none; }
+
+/* top line */
+.topline { background: var(--green); color: #d9e6df; font-size: .85rem; }
+.topline .wrap { display: flex; gap: 10px; padding: 5px 0; align-items: center; flex-wrap: wrap; }
+.topline .sep { opacity: .5; }
+.topline .right { margin-left: auto; display: flex; gap: 16px; }
+.topline a { color: #fff; text-decoration: none; }
+.topline a:hover { text-decoration: underline; color: #fff; }
+
+/* masthead */
+.masthead { background: var(--white); border-bottom: 4px solid var(--red); }
+.masthead .wrap { display: flex; align-items: center; gap: 18px; padding: 16px 0; }
+.crest img { width: 86px; height: 86px; }
+.school-name h1 { font-family: "Hind Siliguri", sans-serif; font-size: 2.1rem; font-weight: 700; color: var(--red); margin: 0; line-height: 1.2; }
+.school-name p { margin: 0; font-family: Merriweather, Georgia, serif; font-size: 1.1rem; color: var(--green); }
+.school-name .place { font-family: inherit; font-size: .92rem; color: var(--soft); }
+.menu-btn { display: none; margin-left: auto; background: var(--green); color: #fff; border: 0; padding: 8px 14px; font: inherit; cursor: pointer; }
+
+/* main nav */
+.mainnav { background: var(--green-2); position: sticky; top: 0; z-index: 20; box-shadow: 0 2px 0 rgba(0,0,0,.08); }
+.mainnav .wrap { display: flex; flex-wrap: wrap; }
+.mainnav a { color: #fff; text-decoration: none; padding: 11px 16px; font-weight: 600; font-size: .95rem; border-right: 1px solid rgba(255,255,255,.12); }
+.mainnav a:first-child { border-left: 1px solid rgba(255,255,255,.12); }
+.mainnav a:hover, .mainnav a.on { background: var(--green); color: #ffe9a8; }
+
+/* notice ticker */
+.ticker { background: #fff8e1; border-bottom: 1px solid #ecdfb5; }
+.ticker .wrap { display: flex; align-items: stretch; overflow: hidden; }
+.ticker-label { background: var(--red); color: #fff; padding: 6px 14px; font-weight: 600; flex: none; }
+.ticker-track { overflow: hidden; flex: 1; white-space: nowrap; display: flex; align-items: center; }
+.ticker-move { display: inline-block; padding-left: 100%; animation: slide 45s linear infinite; font-size: .95rem; }
+.ticker-move:hover { animation-play-state: paused; }
+.ticker-move i { font-style: normal; color: var(--red); margin: 0 18px; font-size: .7rem; }
+@keyframes slide { to { transform: translateX(-100%); } }
+@media (prefers-reduced-motion: reduce) { .ticker-move { animation: none; padding-left: 12px; } }
+
+/* photo */
+.photo { position: relative; background: #ccc; }
+.photo img { width: 100%; height: clamp(220px, 42vw, 520px); object-fit: cover; object-position: center 40%; }
+.photo-caption { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(20, 30, 24, .62); color: #fff; font-size: .9rem; padding: 6px 0; }
+
+/* two column page */
+.page { display: grid; grid-template-columns: 1fr 300px; gap: 28px; padding: 28px 0 40px; }
+
+.block { background: var(--white); border: 1px solid var(--line); padding: 26px 28px; margin-bottom: 22px; scroll-margin-top: 56px; }
+.block h2 { border-bottom: 2px solid var(--line); padding-bottom: 8px; margin-bottom: 16px; }
+.block h3 { margin-top: 22px; color: var(--green); }
+
+.headmsg { display: flex; gap: 18px; background: #f9f7f1; border-left: 4px solid var(--red); padding: 18px; margin: 20px 0; }
+.headmsg h3 { margin-top: 0; }
+.headmsg p { font-style: italic; }
+.headmsg .sign { font-style: normal; font-weight: 600; margin: 0; }
+.headmsg-photo { flex: none; width: 82px; height: 96px; background: #dfe7e2; color: var(--green); display: grid; place-items: center; font: 700 1.4rem Merriweather, serif; border: 1px solid var(--line); }
+
+table { border-collapse: collapse; width: 100%; }
+.facts th, .facts td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #ebe6d8; vertical-align: top; }
+.facts th { width: 36%; font-weight: 600; color: var(--soft); }
+
+.table-scroll { overflow-x: auto; }
+.plain th, .plain td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; }
+.plain thead th { background: #eef2ee; color: var(--green); }
+.plain.small { max-width: 460px; font-size: .95rem; }
+
+.gr { display: inline-block; min-width: 30px; text-align: center; font-weight: 700; font-size: .85rem; padding: 0 4px; border: 1px solid var(--line); background: #fafafa; }
+.gr.top { border-color: #9fc4b1; background: #e8f3ed; color: var(--green); }
+.gr.fail { border-color: #e2a9a4; background: #fbeceb; color: var(--red); }
+
+/* teachers */
+.teacher-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 24px; }
+.teacher { display: flex; gap: 14px; padding: 12px 0; border-bottom: 1px dashed var(--line); }
+.t-pic { flex: none; width: 54px; height: 62px; background: #e9e4d6; color: var(--red); display: grid; place-items: center; font-weight: 700; border: 1px solid var(--line); }
+.teacher b { display: block; }
+.teacher span { display: block; color: var(--green-2); font-size: .93rem; font-weight: 600; }
+.teacher small { color: var(--soft); }
+
+/* admission */
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: start; }
+.steps { padding-left: 20px; }
+.steps li { margin-bottom: 8px; }
+
+.box { border: 1px solid var(--line); background: #fbfaf6; padding: 18px; }
+.form label { display: block; font-weight: 600; font-size: .92rem; margin-bottom: 12px; }
+input, select, textarea {
+  display: block; width: 100%; margin-top: 4px; padding: 8px 10px;
+  font: inherit; font-weight: 400; color: var(--ink);
+  border: 1px solid #bfb8a5; background: #fff; border-radius: 2px;
+}
+input:focus, select:focus, textarea:focus { outline: 2px solid #8fb9a4; outline-offset: 0; border-color: var(--green-2); }
+
+.btn {
+  display: inline-block; background: var(--green); color: #fff; border: 1px solid var(--green);
+  padding: 8px 18px; font: 600 .95rem "Source Sans 3", sans-serif; cursor: pointer; border-radius: 2px; text-decoration: none;
+}
+.btn:hover { background: var(--red); border-color: var(--red); color: #fff; }
+.btn:disabled { opacity: .6; cursor: wait; }
+.btn.light { background: #fff; color: var(--green); }
+.btn.light:hover { background: #f1efe7; color: var(--green); border-color: var(--green); }
+.btn.red { background: var(--red); border-color: var(--red); }
+.btn.small { padding: 4px 12px; font-size: .88rem; }
+
+.msg { margin: 10px 0 0; font-size: .92rem; min-height: 1em; }
+.msg.ok { color: var(--green-2); }
+.msg.bad { color: var(--red); }
+
+/* notices */
+.notice-tools { margin-bottom: 10px; }
+.notice-tools label { display: inline-flex; gap: 8px; align-items: center; font-weight: 600; }
+.notice-tools select { width: auto; margin: 0; }
+.notice { display: grid; grid-template-columns: 110px 1fr; gap: 16px; padding: 14px 0; border-bottom: 1px solid #ebe6d8; }
+.notice:last-child { border-bottom: 0; }
+.notice h4 { margin-bottom: 4px; }
+.notice p { margin-bottom: 4px; }
+.n-date { font-size: .9rem; color: var(--soft); padding-top: 2px; }
+.new { background: var(--red); color: #fff; font: 600 .72rem "Source Sans 3", sans-serif; padding: 1px 6px; vertical-align: middle; text-transform: uppercase; letter-spacing: .03em; }
+
+.address { font-size: 1.05rem; }
+
+/* sidebar */
+.side-box { background: var(--white); border: 1px solid var(--line); margin-bottom: 22px; }
+.side-box h3 { background: var(--green); color: #fff; font-size: 1rem; padding: 9px 14px; margin: 0; }
+.side-box > p, .side-box > form, .side-box > .tiny { padding: 0 14px; }
+.side-box > p:first-of-type { padding-top: 12px; }
+.side-box > form { padding-top: 12px; }
+.side-box > .tiny { padding-bottom: 14px; }
+.side-box > p { padding-bottom: 4px; }
+.side-box form label { font-weight: 600; font-size: .92rem; }
+.inline { display: flex; gap: 6px; margin-top: 4px; }
+.inline input { margin: 0; }
+.side-notices { list-style: none; margin: 0; padding: 4px 14px; }
+.side-notices li { padding: 9px 0; border-bottom: 1px dotted var(--line); }
+.side-notices a { text-decoration: none; color: var(--ink); font-weight: 600; display: block; line-height: 1.35; }
+.side-notices a:hover { color: var(--red); }
+.side-notices small { color: var(--soft); }
+.more { display: block; text-align: right; padding: 4px 14px 10px; font-size: .9rem; }
+.links { margin: 0; padding: 10px 14px 12px 32px; }
+.links li { margin: 4px 0; }
+
+/* footer */
+.foot { background: #18392b; color: #c7d6ce; font-size: .92rem; }
+.foot a { color: #fff; }
+.foot-grid { display: grid; grid-template-columns: 1fr 1.3fr auto; gap: 20px; padding: 24px 0 14px; align-items: center; }
+.foot-grid p { margin: 0; }
+.foot-bn { font-size: 1.2rem; color: #fff; }
+.visits span { font-family: "Courier New", monospace; background: #0f2a1f; color: #ffe9a8; padding: 2px 8px; letter-spacing: 2px; }
+.foot-note { border-top: 1px solid rgba(255,255,255,.12); padding: 12px 0 18px; font-size: .84rem; color: #9fb4a9; }
+
+/* dialog */
+.dlg { position: fixed; inset: 0; background: rgba(20, 20, 15, .55); display: none; align-items: flex-start; justify-content: center; padding: 40px 14px; z-index: 50; overflow-y: auto; }
+.dlg.show { display: flex; }
+.dlg-box { background: #fff; width: min(760px, 100%); border-top: 5px solid var(--green); box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+.dlg-box.wide { width: min(1000px, 100%); }
+.dlg-head { display: flex; justify-content: space-between; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--line); background: #f9f7f1; }
+.dlg-head h3 { margin: 0; }
+.dlg-head p { margin: 2px 0 0; color: var(--soft); font-size: .92rem; }
+.dlg-body { padding: 18px 20px; }
+.dlg-foot { padding: 12px 20px; border-top: 1px solid var(--line); display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; background: #fbfaf6; }
+.x { background: none; border: 0; font-size: 1.8rem; line-height: 1; cursor: pointer; color: var(--soft); padding: 0 4px; }
+.x:hover { color: var(--red); }
+
+/* marksheet */
+.exam-switch { font-size: .92rem; }
+.sheet { border: 1px solid #b8b09a; font-size: .95rem; }
+.sheet caption { text-align: left; font-weight: 700; padding: 0 0 6px; font-family: Merriweather, serif; color: var(--green); }
+.sheet th, .sheet td { border: 1px solid #d3ccb8; padding: 6px 9px; }
+.sheet thead th { background: #eef2ee; text-align: left; }
+.sheet tfoot td { background: #f6f3ea; font-weight: 600; }
+.sheet .c { text-align: center; }
+.sheet-note { margin-top: 10px; font-size: .95rem; }
+.pass { color: var(--green-2); }
+.fail { color: var(--red); }
+.print-title { font: 700 1.1rem Merriweather, serif; margin-bottom: 10px; }
+
+/* flash message */
+#flash { position: fixed; left: 50%; bottom: 20px; transform: translate(-50%, 80px); background: #333; color: #fff; padding: 10px 18px; transition: transform .25s; z-index: 60; }
+#flash.on { transform: translate(-50%, 0); }
+#flash.ok { background: var(--green); }
+#flash.bad { background: var(--red); }
+
+/* login page */
+.login-wrap { min-height: 100vh; display: grid; grid-template-rows: auto 1fr auto; }
+.login-strip { height: 150px; background: url(../images/campus-small.jpg) center 45% / cover; border-bottom: 4px solid var(--red); }
+.login-main { display: flex; justify-content: center; padding: 0 16px 40px; }
+.login-card { background: #fff; border: 1px solid var(--line); width: min(430px, 100%); margin-top: -50px; position: relative; }
+.login-card .head { text-align: center; padding: 18px 20px 10px; }
+.login-card .head img { width: 70px; height: 70px; margin: 0 auto 6px; }
+.login-card .head h1 { font-size: 1.25rem; color: var(--red); font-family: "Hind Siliguri", sans-serif; margin: 0; }
+.login-card .head p { margin: 0; color: var(--soft); font-size: .92rem; }
+.who { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.who button { background: #f6f3ea; border: 0; padding: 10px; font: 600 .95rem "Source Sans 3", sans-serif; cursor: pointer; color: var(--soft); }
+.who button + button { border-left: 1px solid var(--line); }
+.who button.on { background: #fff; color: var(--green); box-shadow: inset 0 -3px 0 var(--green); }
+.login-card form { padding: 18px 22px 22px; }
+.login-card form .btn { width: 100%; padding: 10px; }
+.hint { background: #fff8e1; border: 1px solid #ecdfb5; padding: 8px 10px; font-size: .88rem; margin-top: 14px; }
+.hint code { background: #fff; padding: 0 4px; border: 1px solid #ecdfb5; }
+.login-foot { text-align: center; font-size: .85rem; color: var(--soft); padding: 14px; }
+
+/* small screens */
+@media (max-width: 900px) {
+  .page { grid-template-columns: 1fr; }
+  .two { grid-template-columns: 1fr; }
+}
+@media (max-width: 680px) {
+  .masthead .wrap { gap: 12px; }
+  .crest img { width: 60px; height: 60px; }
+  .school-name h1 { font-size: 1.35rem; }
+  .school-name p { font-size: .95rem; }
+  .menu-btn { display: block; }
+  .mainnav { position: static; }
+  .mainnav .wrap { display: none; flex-direction: column; }
+  .mainnav.open .wrap { display: flex; }
+  .mainnav a { border: 0; border-bottom: 1px solid rgba(255,255,255,.12); }
+  .topline .right { margin-left: 0; }
+  .block { padding: 18px 16px; }
+  .teacher-list { grid-template-columns: 1fr; }
+  .notice { grid-template-columns: 1fr; gap: 2px; }
+  .headmsg { flex-direction: column; }
+  .foot-grid { grid-template-columns: 1fr; }
+}
+
+/* printing a marksheet */
+@media print {
+  body * { visibility: hidden; }
+  .dlg.show .dlg-box, .dlg.show .dlg-box *, .printable, .printable * { visibility: visible; }
+  .dlg.show { position: absolute; inset: 0; background: none; padding: 0; display: block; }
+  .dlg-box { box-shadow: none; border: 0; width: 100%; }
+  .printable { position: absolute; left: 0; top: 0; width: 100%; }
+  .no-print, .x, .dlg-foot { display: none !important; }
+  .print-only { display: block; }
+}

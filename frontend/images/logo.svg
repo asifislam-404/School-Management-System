@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Terasree Kali Narayan Institution emblem">
+  <circle cx="60" cy="60" r="57" fill="#fffdf6" stroke="#9e2b25" stroke-width="5"/>
+  <circle cx="60" cy="60" r="46" fill="none" stroke="#1f4d3a" stroke-width="2"/>
+  <path d="M60 40c-8-6-20-7-28-4v40c8-3 20-2 28 4 8-6 20-7 28-4V36c-8-3-20-2-28 4z" fill="#1f4d3a"/>
+  <path d="M60 40v40" stroke="#fffdf6" stroke-width="2.5"/>
+  <path d="M38 46c6-1 12 0 17 3M38 54c6-1 12 0 17 3M38 62c6-1 12 0 17 3M65 49c5-3 11-4 17-3M65 57c5-3 11-4 17-3M65 65c5-3 11-4 17-3" stroke="#fffdf6" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+  <path d="M60 22l3 6 6 1-4.5 4 1 6-5.5-3-5.5 3 1-6-4.5-4 6-1z" fill="#9e2b25"/>
+  <text x="60" y="98" text-anchor="middle" font-family="Georgia, serif" font-size="11" font-weight="700" fill="#9e2b25" letter-spacing="1.5">T.K.N.I</text>
+</svg>
