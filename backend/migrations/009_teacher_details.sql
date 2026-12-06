@@ -1,3 +1,0 @@
-ALTER TABLE users
-  ADD COLUMN mobile_number VARCHAR(30) NULL,
-  ADD COLUMN teacher_status ENUM('ACTIVE','ON_LEAVE') NULL;
