@@ -1,3 +1,142 @@
-<main class="dashboard dashboard-go" data-view="{{.View}}" aria-label="Admin dashboard">
-{{template "content" .}}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Office | Terasree Kali Narayan Institution</title>
+<link rel="icon" href="images/logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Merriweather:wght@400;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/site.css">
+<link rel="stylesheet" href="css/portal.css">
+</head>
+<body>
+
+<header class="pbar">
+  <div class="wrap">
+    <a class="pbrand" href="index.html">
+      <img src="images/logo.svg" alt="" width="40" height="40">
+      <span><b lang="bn">তেরশ্রী কালী নারায়ণ ইনস্টিটিউশন</b><small>School office</small></span>
+    </a>
+    <nav class="plinks">
+      <span>Logged in as <b id="who">admin</b></span>
+      <a href="index.html">Home page</a>
+      <button class="btn small light" id="logout">Log out</button>
+    </nav>
+  </div>
+</header>
+
+<div class="tabsbar">
+  <div class="wrap">
+    <a href="#summary" data-tab="summary">Summary</a>
+    <a href="#students" data-tab="students">Students</a>
+    <a href="#notices" data-tab="notices">Notices</a>
+    <a href="#messages" data-tab="messages">Messages <span class="badge" id="msgCount" hidden></span></a>
+  </div>
+</div>
+
+<main class="wrap pmain">
+
+  <!-- summary -->
+  <section class="tab" id="tab-summary">
+    <p class="lead-line" id="summaryLine">Loading...</p>
+    <div class="pgrid">
+      <div class="panel">
+        <h2>Average GPA by class</h2>
+        <p class="tiny" id="examName"></p>
+        <table class="bars" id="classBars"></table>
+      </div>
+      <div class="panel">
+        <h2>Grades</h2>
+        <p class="tiny">Number of students with each grade in the last exam</p>
+        <table class="bars" id="gradeBars"></table>
+      </div>
+    </div>
+    <div class="pgrid">
+      <div class="panel">
+        <h2>Classes</h2>
+        <table class="plain" id="classTable"></table>
+      </div>
+      <div class="panel">
+        <h2>Blood groups</h2>
+        <p class="tiny">Useful when someone needs blood in an emergency.</p>
+        <table class="plain" id="bloodTable"></table>
+      </div>
+    </div>
+  </section>
+
+  <!-- students -->
+  <section class="tab" id="tab-students" hidden>
+    <div class="filters panel">
+      <label>Class
+        <select id="fClass">
+          <option value="">All</option>
+          <option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option>
+        </select>
+      </label>
+      <label>Section
+        <select id="fSection"><option value="">Both</option><option value="1">01</option><option value="2">02</option></select>
+      </label>
+      <label class="grow">Search
+        <input id="fSearch" placeholder="Name, roll, father/mother's name or blood group">
+      </label>
+      <button class="btn" id="addBtn">+ New student</button>
+    </div>
+    <p class="tiny" id="count"></p>
+    <div class="panel flush">
+      <div class="table-scroll">
+        <table class="list" id="studentTable">
+          <thead><tr><th>Roll</th><th>Name</th><th>Class</th><th>Father</th><th>Mother</th><th>Blood</th><th>GPA</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- notices -->
+  <section class="tab" id="tab-notices" hidden>
+    <div class="pgrid">
+      <form class="panel form" id="noticeForm">
+        <h2>New notice</h2>
+        <label>Title<input name="title" required></label>
+        <label>Type
+          <select name="category"><option>General</option><option>Exam</option><option>Admission</option><option>Event</option><option>Holiday</option></select>
+        </label>
+        <label>Details<textarea name="body" rows="6" required></textarea></label>
+        <label class="check"><input type="checkbox" name="important"> Mark as important</label>
+        <button class="btn" type="submit">Publish</button>
+      </form>
+      <div class="panel">
+        <h2>Published notices</h2>
+        <div id="noticeList"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- messages -->
+  <section class="tab" id="tab-messages" hidden>
+    <div class="panel flush">
+      <h2 class="pad">Admission enquiries</h2>
+      <div class="table-scroll">
+        <table class="list">
+          <thead><tr><th>Date</th><th>Student</th><th>Class</th><th>Guardian</th><th>Mobile</th><th>Note</th></tr></thead>
+          <tbody id="enquiries"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>Messages from the contact form</h2>
+      <div id="letters"></div>
+    </div>
+  </section>
 </main>
+
+<div class="dlg" id="profileDlg" role="dialog" aria-modal="true"><div class="dlg-box wide" id="profileBox"></div></div>
+<div class="dlg" id="editDlg" role="dialog" aria-modal="true"><form class="dlg-box form" id="editForm"></form></div>
+<div class="dlg" id="marksDlg" role="dialog" aria-modal="true"><form class="dlg-box form" id="marksForm"></form></div>
+
+<script src="js/common.js"></script>
+<script src="js/admin.js"></script>
+</body>
+</html>
