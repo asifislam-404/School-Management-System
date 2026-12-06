@@ -1,32 +1,103 @@
-<body class="login-page">
-<main class="login-shell">
-  <section class="login-card" aria-labelledby="login-title">
-    <div class="brand"><span class="brand-mark" aria-hidden="true">SM</span><span>School Management</span></div>
-    <header class="login-heading">
-      <h1 id="login-title">{{if .LoginOptions}}Sign in{{else}}Guardian Account{{end}}</h1>
-    </header>
-    {{if .LoginOptions}}<nav class="login-options" aria-label="Account type">
-      {{range .LoginOptions}}<a href="/?account={{.Key}}"{{if and $.LoginChoice (eq .Key $.LoginChoice.Key)}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}
-    </nav>{{end}}
-    {{if .Error}}<p class="alert" role="alert">{{.Error}}</p>{{end}}
-    {{with .LoginChoice}}<form method="post" action="/login">
-      <input type="hidden" name="account" value="{{.Key}}">
-      <label for="login-identifier">{{.FieldLabel}}<input id="login-identifier" name="{{.Field}}" value="{{$.LoginIdentifier}}" autocomplete="username" maxlength="80" required></label>
-      <label for="password">Password<input id="password" name="password" type="password" autocomplete="current-password" required></label>
-      <button>Sign in</button>
-    </form>{{end}}
-    {{if not .LoginOptions}}<a href="/">School sign-in options</a>{{end}}
-  </section>
-  <aside class="login-brand" aria-label="About the school portal">
-    <div class="login-intro">
-      <h2>Your school,<br><em>connected.</em></h2>
-      <p>One portal for students, teachers, guardians, and school administrators.</p>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Login | Terasree Kali Narayan Institution</title>
+<link rel="icon" href="images/logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Merriweather:wght@400;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+<div class="login-wrap">
+  <div class="login-strip" role="img" aria-label="School gate"></div>
+
+  <div class="login-main">
+    <div class="login-card">
+      <div class="head">
+        <a href="index.html"><img src="images/logo.svg" alt="School emblem"></a>
+        <h1 lang="bn">তেরশ্রী কালী নারায়ণ ইনস্টিটিউশন</h1>
+        <p>Terasree, Manikganj</p>
+      </div>
+
+      <div class="who" role="tablist">
+        <button type="button" class="on" data-who="student" role="tab">Student</button>
+        <button type="button" data-who="admin" role="tab">Teacher / Office</button>
+      </div>
+
+      <form id="studentForm" class="form">
+        <label>Roll number
+          <input id="sRoll" inputmode="numeric" maxlength="6" placeholder="090201" autocomplete="username" required>
+        </label>
+        <label>Password
+          <input id="sPass" type="password" autocomplete="current-password" required>
+        </label>
+        <button class="btn" type="submit">Log in</button>
+        <p class="msg" role="alert"></p>
+        <div class="hint">Logging in for the first time? Your password is the same as your roll number (e.g. <code>090201</code> / <code>090201</code>). Please change it after you log in.</div>
+      </form>
+
+      <form id="adminForm" class="form" hidden>
+        <label>Username
+          <input id="aUser" autocomplete="username" required>
+        </label>
+        <label>Password
+          <input id="aPass" type="password" autocomplete="current-password" required>
+        </label>
+        <button class="btn" type="submit">Log in</button>
+        <p class="msg" role="alert"></p>
+        <div class="hint">Demo account: <code>admin</code> / <code>admin123</code></div>
+      </form>
     </div>
-    <ul class="login-features" aria-label="Portal features">
-      <li>Academics</li>
-      <li>Attendance</li>
-      <li>School records</li>
-    </ul>
-  </aside>
-</main>
+  </div>
+
+  <p class="login-foot"><a href="index.html">&larr; Back to home page</a></p>
+</div>
+
+<script src="js/common.js"></script>
+<script>
+  // already logged in? skip this page
+  api("/student/me").then(() => location.replace("student.html")).catch(() => {});
+  api("/me").then(() => location.replace("admin.html")).catch(() => {});
+
+  const forms = { student: $("#studentForm"), admin: $("#adminForm") };
+
+  function pick(who) {
+    $$(".who button").forEach((b) => b.classList.toggle("on", b.dataset.who === who));
+    forms.student.hidden = who !== "student";
+    forms.admin.hidden = who !== "admin";
+    $("input", forms[who]).focus();
+  }
+  $$(".who button").forEach((b) => b.addEventListener("click", () => pick(b.dataset.who)));
+  if (new URLSearchParams(location.search).get("as") === "admin") pick("admin");
+
+  function problem(err) {
+    if (err.status === 404) return "Looks like an older copy of the server is running on this port. Check the terminal for the right address (it may be :8081) or restart the server.";
+    if (!err.status || err.status === 405) return "The server is not running. Open the backend folder and run: go run .";
+    return err.message;
+  }
+
+  forms.student.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      await api("/student/login", { method: "POST", body: { roll: $("#sRoll").value.trim(), password: $("#sPass").value } });
+      location.href = "student.html";
+    } catch (err) {
+      say($(".msg", forms.student), problem(err), false);
+    }
+  });
+
+  forms.admin.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      await api("/login", { method: "POST", body: { username: $("#aUser").value.trim(), password: $("#aPass").value } });
+      location.href = "admin.html";
+    } catch (err) {
+      say($(".msg", forms.admin), problem(err), false);
+    }
+  });
+</script>
 </body>
+</html>

@@ -1,3 +1,36 @@
-<main class="dashboard dashboard-go" data-view="{{.View}}" aria-label="Student dashboard">
-{{template "content" .}}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Student | Terasree Kali Narayan Institution</title>
+<link rel="icon" href="images/logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Merriweather:wght@400;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/site.css">
+<link rel="stylesheet" href="css/portal.css">
+</head>
+<body>
+
+<header class="pbar">
+  <div class="wrap">
+    <a class="pbrand" href="index.html">
+      <img src="images/logo.svg" alt="" width="40" height="40">
+      <span><b lang="bn">তেরশ্রী কালী নারায়ণ ইনস্টিটিউশন</b><small>Student corner</small></span>
+    </a>
+    <nav class="plinks">
+      <a href="index.html">Home page</a>
+      <button class="btn small light" id="logout">Log out</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap pmain" id="me">
+  <p class="muted">Loading...</p>
 </main>
+
+<script src="js/common.js"></script>
+<script src="js/student.js"></script>
+</body>
+</html>
