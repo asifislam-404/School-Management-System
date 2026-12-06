@@ -1,53 +1,289 @@
-<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{.Title}}</title><link rel="stylesheet" href="/css/style.css">
-{{if .CSRF}}<meta name="csrf-token" content="{{.CSRF}}">{{end}}</head>
-{{if .Login}}{{template "login.html" .}}{{else}}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Terasree Kali Narayan Institution | তেরশ্রী কালী নারায়ণ ইনস্টিটিউশন</title>
+<meta name="description" content="Official-style website of Terasree Kali Narayan Institution, Manikganj, Dhaka. Notices, results, admission and contact.">
+<link rel="icon" href="images/logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Merriweather:wght@400;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body>
 
-<body><a class="skip-link" href="#page-title">Skip to content</a><div class="layout"><aside class="sidebar"><div class="brand"><span class="brand-mark" aria-hidden="true">SM</span><span>School Management</span></div><nav aria-label="Dashboard">
-{{range .Nav}}<a href="{{.URL}}" {{if eq .URL (printf "/dashboard?view=%s" $.View)}}aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav></aside>
-<div class="workspace"><header class="topbar"><div class="account"><strong>{{.User.FullName}}</strong><span>{{.User.Role}}</span></div>
-<form method="post" action="/logout"><input type="hidden" name="_csrf" value="{{.CSRF}}"><button>Logout</button></form></header>
-{{if eq .User.Role "STUDENT"}}{{template "student.html" .}}
-{{else if eq .User.Role "TEACHER"}}{{template "teacher.html" .}}
-{{else if eq .User.Role "GUARDIAN"}}{{template "guardian.html" .}}
-{{else}}{{template "admin.html" .}}{{end}}
-</div></div></body>{{end}}</html>
+<div class="topline">
+  <div class="wrap">
+    <span id="today"></span>
+    <span class="sep">|</span>
+    <span>Office: 01700-000000</span>
+    <span class="right">
+      <a href="login.html">Student login</a>
+      <a href="login.html?as=admin">Teacher login</a>
+    </span>
+  </div>
+</div>
 
-{{define "content"}}<header class="page-heading"><h1 id="page-title" tabindex="-1">{{.Title}}</h1></header>
-{{if .Error}}<p class="alert" role="alert">{{.Error}}</p>{{end}}{{if .Message}}<p class="notice" role="status">{{.Message}}</p>{{end}}
-{{range .Sections}}<section class="card"{{if .ID}} id="{{.ID}}"{{end}}><h2>{{.Title}}</h2>{{if .Text}}<p class="description">{{.Text}}</p>{{end}}
-{{range .Links}}<p><a href="{{.URL}}">{{.Label}}</a></p>{{end}}
-{{range .Forms}}{{template "form" (formData $ .)}}{{end}}
-{{if .Headings}}{{if .Rows}}<div class="records"><table><thead><tr>{{range .Headings}}<th scope="col">{{.}}</th>{{end}}</tr></thead>
-<tbody>{{range .Rows}}<tr>{{range .Cells}}<td>{{.}}</td>{{end}}{{if .Status}}<td><span class="status-badge" data-status="{{.Status}}">{{.Status}}</span></td>{{end}}{{if or .Links .Forms}}<td>
-{{range .Links}}<a href="{{.URL}}">{{.Label}}</a> {{end}}{{range .Forms}}{{template "form" (formData $ .)}}{{end}}
-</td>{{end}}</tr>{{end}}</tbody></table></div>{{else}}<p class="empty">{{if .EmptyText}}{{.EmptyText}}{{else}}No records yet.{{end}}</p>{{end}}{{end}}
-{{if .Camera}}<div id="face-camera" data-enrollment="{{.Enrollment}}" data-session="{{.CameraID}}">
-{{if .Enrollment}}<label>Enrolled student <select id="camera-student" required><option value="">Select a student</option>{{range .CameraChoices}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select></label>{{end}}
-<button type="button" id="camera-start">Start camera</button> <button type="button" id="camera-stop">Stop camera</button>
-<video hidden muted autoplay playsinline></video><button type="button" id="camera-scan">{{if .Enrollment}}Capture and save face{{else}}Find student{{end}}</button>
-<div id="camera-review"></div><p id="camera-status" role="status"></p></div>
-<script type="module" src="/js/app.js"></script>{{end}}
-</section>{{end}}{{end}}
+<header class="masthead">
+  <div class="wrap">
+    <a href="index.html" class="crest"><img src="images/logo.svg" alt="School emblem" width="86" height="86"></a>
+    <div class="school-name">
+      <h1 lang="bn">তেরশ্রী কালী নারায়ণ ইনস্টিটিউশন</h1>
+      <p>Terasree Kali Narayan Institution</p>
+      <p class="place">Manikganj, Dhaka &bull; Class 3 to SSC</p>
+    </div>
+    <button class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="mainNav">Menu</button>
+  </div>
+</header>
 
+<nav class="mainnav" id="mainNav" aria-label="Main menu">
+  <div class="wrap">
+    <a href="#home" class="on">Home</a>
+    <a href="#about">About</a>
+    <a href="#academic">Academic</a>
+    <a href="#teachers">Teachers</a>
+    <a href="#admission">Admission</a>
+    <a href="#notices">Notices</a>
+    <a href="#result">Result</a>
+    <a href="#contact">Contact</a>
+  </div>
+</nav>
 
-{{define "form"}}<form action="{{.Form.Action}}" method="{{.Form.Method}}" {{if .Form.Groups}}class="admission-form"{{end}} {{if .Form.Multipart}}enctype="multipart/form-data"{{end}}>
-{{if eq .Form.Method "post"}}<input type="hidden" name="_csrf" value="{{.Page.CSRF}}"><input type="hidden" name="_view" value="{{.Page.View}}">{{end}}
-{{range .Form.Fields}}{{template "field" .}}{{end}}
-{{range .Form.Groups}}<fieldset{{if $.Form.Disabled}} disabled{{end}}><legend>{{.Label}}</legend><div class="admission-fields">
-{{range .Fields}}{{template "field" .}}{{end}}
-</div></fieldset>{{end}}
-<button{{if .Form.Disabled}} disabled{{end}}>{{.Form.Label}}</button></form>{{end}}
+<div class="ticker">
+  <div class="wrap">
+    <span class="ticker-label" lang="bn">নোটিশ</span>
+    <div class="ticker-track"><div class="ticker-move" id="ticker">Loading notices...</div></div>
+  </div>
+</div>
 
-{{define "field"}}{{if eq .Type "hidden"}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">
-{{else if eq .Type "checkboxes"}}<fieldset class="subject-options"><legend>{{.Label}}</legend><div>
-{{range .Options}}<label><input type="checkbox" name="{{$.Name}}" value="{{.Value}}" {{if index $.Selected .Value}}checked{{end}}>{{.Label}}</label>{{end}}
-</div></fieldset>{{else}}
-<label>{{.Label}}
-{{if eq .Type "select"}}<select name="{{.Name}}" {{if not .Optional}}required{{end}}{{if .Disabled}} disabled{{end}}><option value="">Select an option</option>
-{{$value := .Value}}{{range .Options}}<option value="{{.Value}}" {{if eq .Value $value}}selected{{end}}>{{.Label}}</option>{{end}}</select>
-{{else if eq .Type "textarea"}}<textarea name="{{.Name}}" {{if not .Optional}}required{{end}}>{{.Value}}</textarea>
-{{else if eq .Type "file"}}<input type="file" name="{{.Name}}" {{if .Accept}}accept="{{.Accept}}"{{end}} {{if not .Optional}}required{{end}}>
-{{else if eq .Type "display"}}<input type="text" value="{{.Value}}" readonly>
-{{else}}<input type="{{.Type}}" name="{{.Name}}" value="{{.Value}}" {{if not .Optional}}required{{end}}>{{end}}</label>{{end}}{{end}}
+<section class="photo" id="home">
+  <img src="images/campus.jpg" srcset="images/campus-small.jpg 900w, images/campus.jpg 1360w" sizes="100vw" alt="Main gate of Terasree Kali Narayan Institution with the school building behind it">
+  <div class="photo-caption">
+    <div class="wrap">
+      <span>The main gate and the new academic building</span>
+    </div>
+  </div>
+</section>
+
+<div class="wrap page">
+  <main class="col-main">
+
+    <section class="block" id="about">
+      <h2>Welcome to our school</h2>
+      <p>
+        Terasree Kali Narayan Institution is a secondary school in Terasree, Manikganj.
+        Boys and girls from Terasree and the villages around it come here from Class 3 and stay with us
+        until they sit for the SSC. Most of our students walk or cycle to school, and many of their
+        parents studied in the same classrooms.
+      </p>
+      <p>
+        We follow the national curriculum of the Dhaka Education Board. Apart from classes, students take part in
+        scouting, debate, annual sports, the science fair and cultural programmes on national days.
+        The new three-storey academic building behind the main gate has more classrooms, a science lab and a computer lab.
+      </p>
+
+      <div class="headmsg">
+        <div class="headmsg-photo" aria-hidden="true">AK</div>
+        <div>
+          <h3>From the Head Teacher</h3>
+          <p>
+            "A good school is not only about results. We want our students to be honest, to respect their
+            elders and to help the people around them. Our teachers know every child and their family, and we
+            try to give every one of them the same care. Guardians are always welcome to come and talk to us."
+          </p>
+          <p class="sign">Md. Abdul Kader Mia<br><small>Head Teacher</small></p>
+        </div>
+      </div>
+
+      <h3>School at a glance</h3>
+      <table class="facts">
+        <tbody>
+          <tr><th>Location</th><td>Terasree, Manikganj, Dhaka Division</td></tr>
+          <tr><th>Classes</th><td>Class 3 to Class 10 (two sections in each class)</td></tr>
+          <tr><th>Total students</th><td id="f-students">-</td></tr>
+          <tr><th>Teachers</th><td id="f-teachers">-</td></tr>
+          <tr><th>Pass rate (last exam)</th><td id="f-pass">-</td></tr>
+          <tr><th>Board</th><td>Board of Intermediate and Secondary Education, Dhaka</td></tr>
+          <tr><th>School time</th><td>Sunday to Thursday, 10:00 am to 4:00 pm</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="block" id="academic">
+      <h2>Academic</h2>
+      <p>Each subject is taken out of 100 marks. There are three exams in a year: first term, half-yearly and annual.</p>
+      <div class="table-scroll">
+        <table class="plain">
+          <thead><tr><th>Level</th><th>Classes</th><th>Subjects</th></tr></thead>
+          <tbody>
+            <tr><td>Primary</td><td>3, 4, 5</td><td>Bangla, English, Mathematics, Science, Bangladesh &amp; Global Studies, Religion</td></tr>
+            <tr><td>Junior secondary</td><td>6, 7, 8</td><td>Bangla, English, Mathematics, Science, BGS, ICT, Religion</td></tr>
+            <tr><td>Secondary (SSC)</td><td>9, 10</td><td>Bangla, English, Mathematics, Physics, Chemistry, Biology, ICT, Religion</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Grading</h3>
+      <p>If a student gets F in any subject, the GPA becomes 0.00 for that exam.</p>
+      <table class="plain small" id="gradeTable">
+        <thead><tr><th>Marks</th><th>Letter grade</th><th>Grade point</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <section class="block" id="teachers">
+      <h2>Our teachers</h2>
+      <div class="teacher-list" id="teacherList"><p class="muted">Loading...</p></div>
+    </section>
+
+    <section class="block" id="admission">
+      <h2>Admission 2027</h2>
+      <p>Admission is going on for Class 3 to Class 9. Seats are limited in each class.</p>
+      <div class="two">
+        <div>
+          <h3>How to apply</h3>
+          <ol class="steps">
+            <li>Collect the form from the school office or send the enquiry form on this page.</li>
+            <li>Submit the form with a copy of the birth certificate, the last report card and two passport size photos.</li>
+            <li>Sit for a short admission test (Bangla, English and Mathematics).</li>
+            <li>If selected, complete the admission within seven days.</li>
+          </ol>
+          <h3>Important dates</h3>
+          <table class="plain small">
+            <tbody>
+              <tr><td>Last date to submit form</td><td><b>20 December 2026</b></td></tr>
+              <tr><td>Admission test</td><td><b>27 December 2026</b>, 10:00 am</td></tr>
+              <tr><td>Result of the test</td><td><b>29 December 2026</b></td></tr>
+              <tr><td>New classes start</td><td><b>1 January 2027</b></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <form class="box form" id="admissionForm">
+          <h3>Admission enquiry</h3>
+          <p class="muted">The office will call you back within two working days.</p>
+          <label>Student's name<input name="student_name" required></label>
+          <label>Class
+            <select name="class" required>
+              <option value="">Select class</option>
+              <option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option>
+            </select>
+          </label>
+          <label>Guardian's name<input name="parent_name" required></label>
+          <label>Mobile number<input name="phone" type="tel" placeholder="01XXXXXXXXX" required></label>
+          <label>Message (optional)<textarea name="message" rows="3"></textarea></label>
+          <button type="submit" class="btn">Submit</button>
+          <p class="msg" role="status"></p>
+        </form>
+      </div>
+    </section>
+
+    <section class="block" id="notices">
+      <h2>Notice board</h2>
+      <div class="notice-tools">
+        <label>Show
+          <select id="noticeType">
+            <option value="">All notices</option>
+            <option>Exam</option><option>Admission</option><option>Event</option><option>Holiday</option><option>General</option>
+          </select>
+        </label>
+      </div>
+      <div id="noticeTable"><p class="muted">Loading...</p></div>
+    </section>
+
+    <section class="block" id="contact">
+      <h2>Contact us</h2>
+      <div class="two">
+        <div>
+          <p class="address">
+            <b>Terasree Kali Narayan Institution</b><br>
+            Terasree, Manikganj<br>
+            Dhaka, Bangladesh
+          </p>
+          <p>
+            Phone: 01700-000000 <small class="muted">(demo)</small><br>
+            Email: office@tkni.example <small class="muted">(demo)</small><br>
+            Office: Sunday to Thursday, 9:30 am to 4:30 pm
+          </p>
+          <p><a href="https://www.openstreetmap.org/search?query=Terasree%2C%20Manikganj" target="_blank" rel="noopener">See Terasree on the map &rarr;</a></p>
+        </div>
+        <form class="box form" id="contactForm">
+          <h3>Write to us</h3>
+          <label>Name<input name="name" required></label>
+          <label>Email<input name="email" type="email" required></label>
+          <label>Subject<input name="subject"></label>
+          <label>Message<textarea name="message" rows="5" required></textarea></label>
+          <button type="submit" class="btn">Send</button>
+          <p class="msg" role="status"></p>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <aside class="col-side">
+    <div class="side-box">
+      <h3>Notice board</h3>
+      <ul class="side-notices" id="sideNotices"><li class="muted">Loading...</li></ul>
+      <a class="more" href="#notices">All notices &raquo;</a>
+    </div>
+
+    <div class="side-box" id="result">
+      <h3>Check result</h3>
+      <form id="resultForm">
+        <label for="roll">Roll number</label>
+        <div class="inline">
+          <input id="roll" inputmode="numeric" maxlength="6" placeholder="090103" autocomplete="off" required>
+          <button class="btn" type="submit">Search</button>
+        </div>
+        <p class="msg bad" id="rollMsg" role="alert"></p>
+      </form>
+      <p class="tiny">
+        Roll number has 6 digits: class (2) + section (2) + roll (2).
+        For example <a href="#" data-roll="090103">090103</a> means class 9, section 1, roll 3.
+        Other examples: <a href="#" data-roll="030104">030104</a>, <a href="#" data-roll="100103">100103</a>
+      </p>
+    </div>
+
+    <div class="side-box">
+      <h3>Quick links</h3>
+      <ul class="links">
+        <li><a href="login.html">Student login (see your marks)</a></li>
+        <li><a href="login.html?as=admin">Teacher / office login</a></li>
+        <li><a href="#admission">Admission enquiry</a></li>
+        <li><a href="https://dhakaeducationboard.gov.bd" target="_blank" rel="noopener">Dhaka Education Board</a></li>
+        <li><a href="http://www.educationboardresults.gov.bd" target="_blank" rel="noopener">SSC results (education board)</a></li>
+      </ul>
+    </div>
+
+    <div class="side-box">
+      <h3>Office hours</h3>
+      <p>Sunday &ndash; Thursday<br>9:30 am &ndash; 4:30 pm<br><small class="muted">Closed on Friday, Saturday and government holidays</small></p>
+    </div>
+  </aside>
+</div>
+
+<footer class="foot">
+  <div class="wrap foot-grid">
+    <div>
+      <p lang="bn" class="foot-bn">তেরশ্রী কালী নারায়ণ ইনস্টিটিউশন</p>
+      <p>Terasree, Manikganj, Dhaka</p>
+    </div>
+    <div>
+      <a href="#about">About</a> &middot; <a href="#academic">Academic</a> &middot; <a href="#admission">Admission</a> &middot;
+      <a href="#notices">Notices</a> &middot; <a href="#contact">Contact</a>
+    </div>
+    <div class="visits">Visitors: <span id="visits">------</span></div>
+  </div>
+  <div class="wrap foot-note">
+    &copy; <span id="year"></span> Terasree Kali Narayan Institution. Made as a web technology class project &ndash; students, marks, phone numbers and emails on this site are sample data.
+  </div>
+</footer>
+
+<div class="dlg" id="resultDlg" role="dialog" aria-modal="true" aria-labelledby="rTitle">
+  <div class="dlg-box" id="resultBox"></div>
+</div>
+
+<script src="js/common.js"></script>
+<script src="js/home.js"></script>
+</body>
+</html>
