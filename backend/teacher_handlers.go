@@ -30,6 +30,26 @@ func teacherHasSubjectAccess(teacherID, classID, sectionID, subjectID, sessionID
 	return err == nil && found == 1
 }
 
+func studentIsEnrolledInCourse(studentID, classID, sectionID, subjectID, sessionID int) bool {
+	var found int
+	if subjectID > 0 {
+		err := db.QueryRow(`SELECT 1 FROM student_class_assignments sca
+			JOIN student_subject_assignments ssa
+			  ON ssa.student_id = sca.student_id
+			 AND ssa.academic_session_id = sca.academic_session_id
+			 AND ssa.class_id = sca.class_id
+			 AND ssa.section_id = sca.section_id
+			WHERE sca.student_id = ? AND sca.class_id = ? AND sca.section_id = ? AND sca.academic_session_id = ?
+			  AND ssa.subject_id = ?
+			LIMIT 1`, studentID, classID, sectionID, sessionID, subjectID).Scan(&found)
+		return err == nil && found == 1
+	}
+	err := db.QueryRow(`SELECT 1 FROM student_class_assignments
+		WHERE student_id = ? AND class_id = ? AND section_id = ? AND academic_session_id = ?
+		LIMIT 1`, studentID, classID, sectionID, sessionID).Scan(&found)
+	return err == nil && found == 1
+}
+
 func teacherAssignmentsFor(teacherID, sessionID int) []TeacherAssignmentDTO {
 	where, args := "tsa.teacher_id = ?", []any{teacherID}
 	if sessionID > 0 {
@@ -133,6 +153,99 @@ func teacherListAssignments(w http.ResponseWriter, r *http.Request, t TeacherAcc
 	sendJSON(w, 200, teacherAssignmentsFor(t.ID, sesID))
 }
 
+type TeacherCourseDTO struct {
+	AssignmentID      int                   `json:"assignment_id"`
+	TeacherID         int                   `json:"teacher_id"`
+	ClassID           int                   `json:"class_id"`
+	ClassCode         int                   `json:"class_code"`
+	ClassName         string                `json:"class_name"`
+	SectionID         int                   `json:"section_id"`
+	SectionCode       int                   `json:"section_code"`
+	SectionName       string                `json:"section_name"`
+	SubjectID         int                   `json:"subject_id"`
+	SubjectName       string                `json:"subject_name"`
+	SubjectCode       string                `json:"subject_code"`
+	AcademicSessionID int                   `json:"academic_session_id"`
+	SessionName       string                `json:"session_name"`
+	IsClassTeacher    bool                  `json:"is_class_teacher"`
+	EnrolledStudents  int                   `json:"enrolled_students"`
+	ActiveSession     *AttendanceSessionDTO `json:"active_session"`
+	LatestSession     *AttendanceSessionDTO `json:"latest_session"`
+}
+
+func teacherListCourses(w http.ResponseWriter, r *http.Request, t TeacherAccount) {
+	expireOverdueAttendanceSessions()
+	sesID, _ := strconv.Atoi(r.URL.Query().Get("session_id"))
+	where, args := "tsa.teacher_id = ?", []any{t.ID}
+	if sesID > 0 {
+		where += " AND tsa.academic_session_id = ?"
+		args = append(args, sesID)
+	}
+
+	rows, err := db.Query(`SELECT tsa.id, tsa.teacher_id,
+		tsa.class_id, c.code, c.name,
+		tsa.section_id, sec.code, sec.name,
+		tsa.subject_id, sub.name, sub.code,
+		tsa.academic_session_id, ses.name,
+		COALESCE((SELECT tca.is_class_teacher FROM teacher_class_assignments tca
+			WHERE tca.teacher_id = tsa.teacher_id AND tca.class_id = tsa.class_id
+			AND tca.section_id = tsa.section_id AND tca.academic_session_id = tsa.academic_session_id LIMIT 1), 0),
+		(SELECT COUNT(*) FROM student_subject_assignments ssa
+			JOIN student_class_assignments sca ON sca.student_id = ssa.student_id
+				AND sca.academic_session_id = ssa.academic_session_id
+				AND sca.class_id = ssa.class_id AND sca.section_id = ssa.section_id
+			WHERE ssa.academic_session_id = tsa.academic_session_id
+			  AND ssa.class_id = tsa.class_id AND ssa.section_id = tsa.section_id AND ssa.subject_id = tsa.subject_id)
+		FROM teacher_subject_assignments tsa
+		JOIN classes c ON c.id = tsa.class_id
+		JOIN sections sec ON sec.id = tsa.section_id
+		JOIN subjects sub ON sub.id = tsa.subject_id
+		JOIN academic_sessions ses ON ses.id = tsa.academic_session_id
+		WHERE `+where+`
+		ORDER BY ses.is_active DESC, c.code, sec.code, sub.name`, args...)
+	if err != nil {
+		sendError(w, 500, "Database error")
+		return
+	}
+	defer rows.Close()
+
+	courses := []TeacherCourseDTO{}
+	for rows.Next() {
+		var c TeacherCourseDTO
+		var ct int
+		rows.Scan(&c.AssignmentID, &c.TeacherID,
+			&c.ClassID, &c.ClassCode, &c.ClassName,
+			&c.SectionID, &c.SectionCode, &c.SectionName,
+			&c.SubjectID, &c.SubjectName, &c.SubjectCode,
+			&c.AcademicSessionID, &c.SessionName, &ct, &c.EnrolledStudents)
+		c.IsClassTeacher = ct == 1
+
+		var activeID int
+		if db.QueryRow(`SELECT id FROM attendance_sessions
+			WHERE teacher_id = ? AND academic_session_id = ? AND class_id = ? AND section_id = ? AND subject_id = ?
+			  AND status IN ('ACTIVE', 'PAUSED')
+			  AND (expires_at = '' OR expires_at > datetime('now'))
+			ORDER BY id DESC LIMIT 1`,
+			t.ID, c.AcademicSessionID, c.ClassID, c.SectionID, c.SubjectID).Scan(&activeID) == nil && activeID > 0 {
+			if dto, err := loadAttendanceSessionDTOWithCounts(activeID); err == nil {
+				c.ActiveSession = &dto
+			}
+		}
+
+		var latestID int
+		if db.QueryRow(`SELECT id FROM attendance_sessions
+			WHERE teacher_id = ? AND academic_session_id = ? AND class_id = ? AND section_id = ? AND subject_id = ?
+			ORDER BY id DESC LIMIT 1`,
+			t.ID, c.AcademicSessionID, c.ClassID, c.SectionID, c.SubjectID).Scan(&latestID) == nil && latestID > 0 {
+			if dto, err := loadAttendanceSessionDTOWithCounts(latestID); err == nil {
+				c.LatestSession = &dto
+			}
+		}
+		courses = append(courses, c)
+	}
+	sendJSON(w, 200, courses)
+}
+
 func teacherListStudents(w http.ResponseWriter, r *http.Request, t TeacherAccount) {
 	sesID, _ := strconv.Atoi(r.URL.Query().Get("session_id"))
 	if sesID <= 0 {
@@ -140,6 +253,7 @@ func teacherListStudents(w http.ResponseWriter, r *http.Request, t TeacherAccoun
 	}
 	cid, _ := strconv.Atoi(r.URL.Query().Get("class_id"))
 	sid, _ := strconv.Atoi(r.URL.Query().Get("section_id"))
+	subID, _ := strconv.Atoi(r.URL.Query().Get("subject_id"))
 	if cid <= 0 || sid <= 0 {
 		sendError(w, 400, "class_id and section_id are required")
 		return
@@ -148,6 +262,20 @@ func teacherListStudents(w http.ResponseWriter, r *http.Request, t TeacherAccoun
 		sendError(w, 403, "You are not assigned to this class and section")
 		return
 	}
+	if subID > 0 && !teacherHasSubjectAccess(t.ID, cid, sid, subID, sesID) {
+		sendError(w, 403, "You are not assigned to this course in this section")
+		return
+	}
+
+	subJoin := ""
+	args := []any{}
+	if subID > 0 {
+		subJoin = `JOIN student_subject_assignments ssa ON ssa.student_id = sca.student_id
+			AND ssa.academic_session_id = sca.academic_session_id
+			AND ssa.class_id = sca.class_id AND ssa.section_id = sca.section_id AND ssa.subject_id = ? `
+		args = append(args, subID)
+	}
+	args = append(args, sesID, cid, sid)
 
 	rows, err := db.Query(`SELECT s.id, s.roll, s.name, c.code, sec.code, sca.class_roll,
 		sca.class_id, sca.section_id, sca.academic_session_id,
@@ -155,12 +283,13 @@ func teacherListStudents(w http.ResponseWriter, r *http.Request, t TeacherAccoun
 		s.gender, s.date_of_birth, s.religion, s.father_name, s.mother_name, s.blood_group, s.phone, s.address,
 		COALESCE(sca.created_at, '')
 		FROM student_class_assignments sca
+		`+subJoin+`
 		JOIN students s ON s.id = sca.student_id
 		JOIN classes c ON c.id = sca.class_id
 		JOIN sections sec ON sec.id = sca.section_id
 		JOIN academic_sessions ses ON ses.id = sca.academic_session_id
 		WHERE sca.academic_session_id = ? AND sca.class_id = ? AND sca.section_id = ?
-		ORDER BY sca.class_roll`, sesID, cid, sid)
+		ORDER BY sca.class_roll`, args...)
 	if err != nil {
 		sendError(w, 500, "Database error")
 		return
@@ -212,10 +341,14 @@ func teacherGetAttendance(w http.ResponseWriter, r *http.Request, t TeacherAccou
 			Remarks            string `json:"remarks"`
 			Submitted          bool   `json:"submitted"`
 		}
-		var subCond string
+		var subCond, subEnrollJoin string
 		args := []any{sesID, attDate}
 		if subID > 0 {
-			subCond = "a.subject_id = ?"
+			subCond = "a.subject_id = ? AND (a.teacher_id = ? OR a.taken_by_admin = 1 OR a.teacher_id IS NULL)"
+			args = append(args, subID, t.ID)
+			subEnrollJoin = `JOIN student_subject_assignments ssa ON ssa.student_id = sca.student_id
+				AND ssa.academic_session_id = sca.academic_session_id
+				AND ssa.class_id = sca.class_id AND ssa.section_id = sca.section_id AND ssa.subject_id = ? `
 			args = append(args, subID)
 		} else {
 			subCond = "a.subject_id IS NULL"
@@ -224,9 +357,14 @@ func teacherGetAttendance(w http.ResponseWriter, r *http.Request, t TeacherAccou
 
 		rows, err := db.Query(`SELECT s.id, s.roll, sca.class_roll, s.name, COALESCE(a.status, ''), COALESCE(a.verification_method, ''), COALESCE(a.verified_at, ''), COALESCE(a.remarks, ''), CASE WHEN a.id IS NOT NULL THEN 1 ELSE 0 END
 			FROM student_class_assignments sca
+			`+subEnrollJoin+`
 			JOIN students s ON s.id = sca.student_id
-			LEFT JOIN attendance a ON a.student_id = sca.student_id
-				AND a.academic_session_id = ? AND a.attendance_date = ? AND `+subCond+`
+			LEFT JOIN attendance a ON a.id = (
+				SELECT a2.id FROM attendance a2
+				WHERE a2.student_id = sca.student_id
+				  AND a2.academic_session_id = ? AND a2.attendance_date = ? AND `+strings.ReplaceAll(subCond, "a.", "a2.")+`
+				ORDER BY a2.id DESC LIMIT 1
+			)
 			WHERE sca.academic_session_id = ? AND sca.class_id = ? AND sca.section_id = ?
 			ORDER BY sca.class_roll`, args...)
 		if err != nil {
@@ -254,12 +392,15 @@ func teacherGetAttendance(w http.ResponseWriter, r *http.Request, t TeacherAccou
 		return
 	}
 
-	// Otherwise return attendance history for this section
+	// Otherwise return attendance history for this section / course
 	where := []string{"a.academic_session_id = ?", "a.class_id = ?", "a.section_id = ?"}
 	args := []any{sesID, cid, sid}
 	if subID > 0 {
-		where = append(where, "a.subject_id = ?")
-		args = append(args, subID)
+		where = append(where, "a.subject_id = ?", "(a.teacher_id = ? OR a.taken_by_admin = 1 OR a.teacher_id IS NULL)")
+		args = append(args, subID, t.ID)
+	} else {
+		where = append(where, "(a.teacher_id = ? OR EXISTS (SELECT 1 FROM teacher_class_assignments tca WHERE tca.teacher_id = ? AND tca.class_id = a.class_id AND tca.section_id = a.section_id AND tca.academic_session_id = a.academic_session_id AND tca.is_class_teacher = 1))")
+		args = append(args, t.ID, t.ID)
 	}
 	if attDate != "" {
 		where = append(where, "a.attendance_date = ?")
@@ -319,12 +460,13 @@ func teacherUpdateAttendance(w http.ResponseWriter, r *http.Request, t TeacherAc
 
 func teacherSaveAttendanceInternal(w http.ResponseWriter, r *http.Request, t TeacherAccount, isUpdate bool) {
 	var f struct {
-		AcademicSessionID int    `json:"academic_session_id"`
-		ClassID           int    `json:"class_id"`
-		SectionID         int    `json:"section_id"`
-		SubjectID         int    `json:"subject_id"`
-		AttendanceDate    string `json:"attendance_date"`
-		Records           []struct {
+		AcademicSessionID   int    `json:"academic_session_id"`
+		ClassID             int    `json:"class_id"`
+		SectionID           int    `json:"section_id"`
+		SubjectID           int    `json:"subject_id"`
+		AttendanceSessionID int    `json:"attendance_session_id"`
+		AttendanceDate      string `json:"attendance_date"`
+		Records             []struct {
 			StudentID int    `json:"student_id"`
 			Status    string `json:"status"`
 			Remarks   string `json:"remarks"`
@@ -372,23 +514,52 @@ func teacherSaveAttendanceInternal(w http.ResponseWriter, r *http.Request, t Tea
 			sendError(w, 400, "Attendance status must be Present, Absent, Late or Leave")
 			return
 		}
-		// Enforce section-level student membership
+		// Enforce section-level and course-level student membership
 		var enrolled int
-		if tx.QueryRow(`SELECT COUNT(*) FROM student_class_assignments
-			WHERE student_id = ? AND class_id = ? AND section_id = ? AND academic_session_id = ?`,
-			rec.StudentID, f.ClassID, f.SectionID, f.AcademicSessionID).Scan(&enrolled) != nil || enrolled == 0 {
-			sendError(w, 403, fmt.Sprintf("Student ID %d is not enrolled in the selected class and section", rec.StudentID))
-			return
+		if f.SubjectID > 0 {
+			if tx.QueryRow(`SELECT COUNT(*) FROM student_class_assignments sca
+				JOIN student_subject_assignments ssa
+				  ON ssa.student_id = sca.student_id AND ssa.academic_session_id = sca.academic_session_id
+				 AND ssa.class_id = sca.class_id AND ssa.section_id = sca.section_id
+				WHERE sca.student_id = ? AND sca.class_id = ? AND sca.section_id = ? AND sca.academic_session_id = ?
+				  AND ssa.subject_id = ?`,
+				rec.StudentID, f.ClassID, f.SectionID, f.AcademicSessionID, f.SubjectID).Scan(&enrolled) != nil || enrolled == 0 {
+				sendError(w, 403, fmt.Sprintf("Student ID %d is not enrolled in the selected course and section", rec.StudentID))
+				return
+			}
+		} else {
+			if tx.QueryRow(`SELECT COUNT(*) FROM student_class_assignments
+				WHERE student_id = ? AND class_id = ? AND section_id = ? AND academic_session_id = ?`,
+				rec.StudentID, f.ClassID, f.SectionID, f.AcademicSessionID).Scan(&enrolled) != nil || enrolled == 0 {
+				sendError(w, 403, fmt.Sprintf("Student ID %d is not enrolled in the selected class and section", rec.StudentID))
+				return
+			}
 		}
 
 		// Duplicate check
 		var existingID, existingSessionID int
 		var existingStatus, existingMethod, existingRemarks string
-		err := tx.QueryRow(`SELECT id, status, COALESCE(verification_method, 'MANUAL'), remarks, COALESCE(attendance_session_id, 0) FROM attendance
-			WHERE student_id = ? AND attendance_date = ? AND academic_session_id = ? AND COALESCE(subject_id, 0) = ?`,
-			rec.StudentID, f.AttendanceDate, f.AcademicSessionID, subMatch).
-			Scan(&existingID, &existingStatus, &existingMethod, &existingRemarks, &existingSessionID)
-		if err == nil && existingID > 0 {
+		var dupErr error
+		if f.AttendanceSessionID > 0 {
+			dupErr = tx.QueryRow(`SELECT id, status, COALESCE(verification_method, 'MANUAL'), remarks, COALESCE(attendance_session_id, 0) FROM attendance
+				WHERE student_id = ? AND attendance_session_id = ?`,
+				rec.StudentID, f.AttendanceSessionID).
+				Scan(&existingID, &existingStatus, &existingMethod, &existingRemarks, &existingSessionID)
+		} else if subMatch > 0 {
+			dupErr = tx.QueryRow(`SELECT id, status, COALESCE(verification_method, 'MANUAL'), remarks, COALESCE(attendance_session_id, 0) FROM attendance
+				WHERE student_id = ? AND attendance_date = ? AND academic_session_id = ? AND subject_id = ?
+				  AND (teacher_id = ? OR taken_by_admin = 1 OR teacher_id IS NULL)
+				ORDER BY id DESC LIMIT 1`,
+				rec.StudentID, f.AttendanceDate, f.AcademicSessionID, subMatch, t.ID).
+				Scan(&existingID, &existingStatus, &existingMethod, &existingRemarks, &existingSessionID)
+		} else {
+			dupErr = tx.QueryRow(`SELECT id, status, COALESCE(verification_method, 'MANUAL'), remarks, COALESCE(attendance_session_id, 0) FROM attendance
+				WHERE student_id = ? AND attendance_date = ? AND academic_session_id = ? AND subject_id IS NULL
+				ORDER BY id DESC LIMIT 1`,
+				rec.StudentID, f.AttendanceDate, f.AcademicSessionID).
+				Scan(&existingID, &existingStatus, &existingMethod, &existingRemarks, &existingSessionID)
+		}
+		if dupErr == nil && existingID > 0 {
 			if !isUpdate {
 				sendError(w, 409, "Attendance has already been submitted for this date, section and academic session")
 				return
@@ -462,10 +633,15 @@ func teacherAttendanceReports(w http.ResponseWriter, r *http.Request, t TeacherA
 	}
 
 	attJoin := " AND a.academic_session_id = sca.academic_session_id AND a.class_id = sca.class_id AND a.section_id = sca.section_id"
+	subEnrollJoin := ""
 	args := []any{}
 	if subID > 0 {
-		attJoin += " AND a.subject_id = ?"
+		subEnrollJoin = `JOIN student_subject_assignments ssa ON ssa.student_id = sca.student_id
+			AND ssa.academic_session_id = sca.academic_session_id
+			AND ssa.class_id = sca.class_id AND ssa.section_id = sca.section_id AND ssa.subject_id = ? `
 		args = append(args, subID)
+		attJoin += " AND a.subject_id = ? AND (a.teacher_id = ? OR a.taken_by_admin = 1 OR a.teacher_id IS NULL)"
+		args = append(args, subID, t.ID)
 	}
 	if from != "" {
 		attJoin += " AND a.attendance_date >= ?"
@@ -501,6 +677,7 @@ func teacherAttendanceReports(w http.ResponseWriter, r *http.Request, t TeacherA
 		COALESCE(SUM(CASE WHEN a.verification_method IN ('FACE', 'FACE_RECOGNITION') THEN 1 ELSE 0 END), 0),
 		COALESCE(SUM(CASE WHEN a.id IS NOT NULL AND a.verification_method NOT IN ('FACE', 'FACE_RECOGNITION') THEN 1 ELSE 0 END), 0)
 		FROM student_class_assignments sca
+		`+subEnrollJoin+`
 		JOIN students st ON st.id = sca.student_id
 		LEFT JOIN attendance a ON a.student_id = sca.student_id `+attJoin+`
 		WHERE sca.academic_session_id = ? AND sca.class_id = ? AND sca.section_id = ?
@@ -588,6 +765,7 @@ func teacherAttendanceEditHistory(w http.ResponseWriter, r *http.Request, t Teac
 	}
 	cid, _ := strconv.Atoi(r.URL.Query().Get("class_id"))
 	sid, _ := strconv.Atoi(r.URL.Query().Get("section_id"))
+	subID, _ := strconv.Atoi(r.URL.Query().Get("subject_id"))
 	if cid <= 0 || sid <= 0 {
 		sendError(w, 400, "class_id and section_id are required")
 		return
@@ -596,14 +774,24 @@ func teacherAttendanceEditHistory(w http.ResponseWriter, r *http.Request, t Teac
 		sendError(w, 403, "You are not assigned to this class and section")
 		return
 	}
+	if subID > 0 && !teacherHasSubjectAccess(t.ID, cid, sid, subID, sesID) {
+		sendError(w, 403, "You are not assigned to this course in this section")
+		return
+	}
+	where := []string{"a.academic_session_id = ?", "a.class_id = ?", "a.section_id = ?"}
+	args := []any{sesID, cid, sid}
+	if subID > 0 {
+		where = append(where, "a.subject_id = ?", "(h.teacher_id = ? OR a.teacher_id = ?)")
+		args = append(args, subID, t.ID, t.ID)
+	}
 	rows, err := db.Query(`SELECT h.id, h.attendance_id, h.student_id, s.roll, s.name, a.attendance_date,
 		COALESCE(h.attendance_session_id, 0), COALESCE(h.teacher_id, 0), h.edited_by_role, h.edited_by_label,
 		h.previous_status, h.new_status, h.previous_method, h.new_method, h.remarks, h.edited_at
 		FROM attendance_edit_history h
 		JOIN attendance a ON a.id = h.attendance_id
 		JOIN students s ON s.id = h.student_id
-		WHERE a.academic_session_id = ? AND a.class_id = ? AND a.section_id = ?
-		ORDER BY h.id DESC LIMIT 100`, sesID, cid, sid)
+		WHERE `+strings.Join(where, " AND ")+`
+		ORDER BY h.id DESC LIMIT 100`, args...)
 	if err != nil {
 		sendError(w, 500, "Database error")
 		return
