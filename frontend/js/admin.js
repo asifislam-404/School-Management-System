@@ -96,6 +96,15 @@ function populateRefSelects() {
   fillSelect($("#afClass"), refClasses, { emptyLabel: "All classes" });
   bindClassSectionCascade($("#afClass"), $("#afSection"), "All sections", false);
 
+  fillSelect($("#scSession"), refSessions);
+  if (actId) $("#scSession").value = String(actId);
+  fillSelect($("#scSubject"), refSubjects);
+  fillSelect($("#scfSession"), refSessions, { emptyLabel: "All sessions" });
+  if (actId) $("#scfSession").value = String(actId);
+  fillSelect($("#scfClass"), refClasses, { emptyLabel: "All classes" });
+  bindClassSectionCascade($("#scfClass"), $("#scfSection"), "All sections", false);
+  fillSelect($("#scfSubject"), refSubjects, { emptyLabel: "All courses" });
+
   // Attendance tab
   fillSelect($("#attSession"), refSessions);
   if (actId) $("#attSession").value = String(actId);
@@ -1037,7 +1046,72 @@ async function loadAssignmentsTab() {
       <td>${a.is_class_teacher ? `<span class="pill active">Class Teacher</span>` : "Subject Teacher"}</td>
       <td class="acts"><a href="#" data-aact="del" class="del">Remove</a></td>
     </tr>`).join("") : `<tr><td colspan="7" class="muted">No assignments found.</td></tr>`;
+
+  await loadStudentCourseFormOptions();
+  await loadStudentCoursesTable();
 }
+
+async function loadStudentCourseFormOptions() {
+  const sesId = $("#scSession").value;
+  const q = sesId ? `?session_id=${sesId}` : "";
+  try {
+    const stus = await api("/students" + q);
+    fillSelect($("#scStudent"), stus, { labelFn: (s) => `${s.roll} - ${s.name} (${s.class_name || ("Class " + s.class)} ${s.section_name || ""})` });
+  } catch (_) {}
+}
+
+async function loadStudentCoursesTable() {
+  const q = new URLSearchParams();
+  if ($("#scfSession").value) q.set("session_id", $("#scfSession").value);
+  if ($("#scfClass").value) q.set("class_id", $("#scfClass").value);
+  if ($("#scfSection").value) q.set("section_id", $("#scfSection").value);
+  if ($("#scfSubject").value) q.set("subject_id", $("#scfSubject").value);
+  let list;
+  try { list = await api("/admin/student-courses?" + q); } catch (err) { return failed(err); }
+  $("#stuCoursesTable tbody").innerHTML = list.length ? list.map((e) => `
+    <tr data-scid="${e.id}">
+      <td>${esc(e.session_name)}</td>
+      <td class="mono">${esc(e.student_roll)}</td>
+      <td><b>${esc(e.student_name)}</b></td>
+      <td>${esc(e.class_name)} &middot; ${esc(e.section_name)}</td>
+      <td><b>${esc(e.subject_name)}</b></td>
+      <td>${esc(e.teacher_name) || '<span class="muted">Not assigned</span>'}</td>
+      <td class="acts"><a href="#" data-scact="del" class="del">Unenroll</a></td>
+    </tr>`).join("") : `<tr><td colspan="7" class="muted">No student course enrollments found.</td></tr>`;
+}
+
+$("#scSession").addEventListener("change", loadStudentCourseFormOptions);
+["#scfSession", "#scfClass", "#scfSection", "#scfSubject"].forEach((s) => $(s).addEventListener("change", loadStudentCoursesTable));
+
+$("#stuCourseForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const d = new FormData(e.target);
+  try {
+    await api("/admin/student-courses", {
+      method: "POST",
+      body: {
+        academic_session_id: +d.get("academic_session_id"),
+        student_id: +d.get("student_id"),
+        subject_id: +d.get("subject_id"),
+      },
+    });
+    flash("Student enrolled in course");
+    loadStudentCoursesTable();
+  } catch (err) { failed(err); }
+});
+
+$("#stuCoursesTable tbody").addEventListener("click", async (e) => {
+  const a = e.target.closest("[data-scact='del']");
+  if (!a) return;
+  e.preventDefault();
+  const id = +a.closest("tr").dataset.scid;
+  if (!confirm("Remove student from this course?")) return;
+  try {
+    await api(`/admin/student-courses/${id}`, { method: "DELETE" });
+    flash("Student unenrolled from course");
+    loadStudentCoursesTable();
+  } catch (err) { failed(err); }
+});
 
 ["#afTeacher", "#afSession", "#afClass", "#afSection"].forEach((s) => $(s).addEventListener("change", loadAssignmentsTab));
 

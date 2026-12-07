@@ -272,6 +272,45 @@
           </table>
         </div>
       </div>
+
+      <form class="panel form" id="stuCourseForm" style="margin-top:20px;">
+        <h2>Enroll Student in Course (Subject)</h2>
+        <div class="row3">
+          <label>Academic Session *
+            <select name="academic_session_id" id="scSession" required></select>
+          </label>
+          <label>Student *
+            <select name="student_id" id="scStudent" required></select>
+          </label>
+          <label>Course / Subject *
+            <select name="subject_id" id="scSubject" required></select>
+          </label>
+        </div>
+        <button class="btn" type="submit">Enroll Student in Course</button>
+      </form>
+
+      <div class="panel flush">
+        <div class="filters">
+          <label>Session
+            <select id="scfSession"><option value="">All sessions</option></select>
+          </label>
+          <label>Class
+            <select id="scfClass"><option value="">All classes</option></select>
+          </label>
+          <label>Section
+            <select id="scfSection"><option value="">All sections</option></select>
+          </label>
+          <label>Course / Subject
+            <select id="scfSubject"><option value="">All courses</option></select>
+          </label>
+        </div>
+        <div class="table-scroll">
+          <table class="list" id="stuCoursesTable">
+            <thead><tr><th>Session</th><th>Roll</th><th>Student</th><th>Class / Section</th><th>Course</th><th>Teacher</th><th></th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
     </section>
 
     <!-- attendance management -->
