@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Academic | Terasree Kali Narayan Institution</title>
+<meta name="description" content="Academic curriculum, subjects for Class 3 to SSC, examinations, and Bangladesh Education Board grading system.">
+<link rel="icon" href="images/logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Merriweather:wght@400;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+
+<div class="topline">
+  <div class="wrap">
+    <span id="today"></span>
+    <span class="sep">|</span>
+    <span>Office: 01700-000000</span>
+    <span class="right">
+      <a href="login.html">Student login</a>
+      <a href="login.html?as=teacher">Teacher login</a>
+      <a href="login.html?as=admin">Office login</a>
+    </span>
+  </div>
+</div>
+
+<header class="masthead">
+  <div class="wrap">
+    <a href="index.html" class="crest"><img src="images/logo.svg" alt="School emblem" width="86" height="86"></a>
+    <div class="school-name">
+      <h1 lang="bn">তেরশ্রী কালী নারায়ণ ইনস্টিটিউশন</h1>
+      <p>Terasree Kali Narayan Institution</p>
+      <p class="place">Manikganj, Dhaka &bull; Class 3 to SSC</p>
+    </div>
+    <button class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="mainNav">Menu</button>
+  </div>
+</header>
+
+<nav class="mainnav" id="mainNav" aria-label="Main menu">
+  <div class="wrap">
+    <a href="index.html">Home</a>
+    <a href="about.html">About</a>
+    <a href="academic.html" class="on" aria-current="page">Academic</a>
+    <a href="teachers.html">Teachers</a>
+    <a href="admission.html">Admission</a>
+    <a href="notices.html">Notices</a>
+    <a href="result.html">Result</a>
+    <a href="contact.html">Contact</a>
+  </div>
+</nav>
+
+<div class="ticker">
+  <div class="wrap">
+    <span class="ticker-label" lang="bn">নোটিশ</span>
+    <div class="ticker-track"><div class="ticker-move" id="ticker">Loading notices...</div></div>
+  </div>
+</div>
+
+<div class="wrap page">
+  <main class="col-main">
+    <section class="block" id="academic">
+      <h2>Academic</h2>
+      <p>Each subject is taken out of 100 marks. There are three exams in a year: first term, half-yearly and annual.</p>
+      <div class="table-scroll">
+        <table class="plain">
+          <thead><tr><th>Level</th><th>Classes</th><th>Subjects</th></tr></thead>
+          <tbody>
+            <tr><td>Primary</td><td>3, 4, 5</td><td>Bangla, English, Mathematics, Science, Bangladesh &amp; Global Studies, Religion &amp; Moral Education</td></tr>
+            <tr><td>Junior secondary</td><td>6, 7, 8</td><td>Bangla, English, Mathematics, Science, Bangladesh &amp; Global Studies, ICT, Religion &amp; Moral Education</td></tr>
+            <tr><td>Secondary (SSC)</td><td>9, 10</td><td>Bangla, English, Mathematics, Physics, Chemistry, Biology, ICT, Religion &amp; Moral Education</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Grading</h3>
+      <p>If a student gets F in any subject, the GPA becomes 0.00 for that exam.</p>
+      <table class="plain small" id="gradeTable">
+        <thead><tr><th>Marks</th><th>Letter grade</th><th>Grade point</th></tr></thead>
+        <tbody></tbody>
+      </table>
+
+      <h3>Roll number system</h3>
+      <p>
+        Every student has a 6-digit roll number combining class (2 digits), section (2 digits), and roll in section (2 digits).
+        For example, <code>090103</code> identifies Class 9, Section 01, Roll 03.
+      </p>
+    </section>
+  </main>
+
+  <aside class="col-side">
+    <div class="side-box">
+      <h3>Notice board</h3>
+      <ul class="side-notices" id="sideNotices"><li class="muted">Loading...</li></ul>
+      <a class="more" href="notices.html">All notices &raquo;</a>
+    </div>
+
+    <div class="side-box" id="result">
+      <h3>Check result</h3>
+      <form id="resultForm">
+        <label for="roll">Roll number</label>
+        <div class="inline">
+          <input id="roll" inputmode="numeric" maxlength="6" placeholder="090103" autocomplete="off" required>
+          <button class="btn" type="submit">Search</button>
+        </div>
+        <p class="msg bad" id="rollMsg" role="alert"></p>
+      </form>
+      <p class="tiny">
+        Roll number has 6 digits: class (2) + section (2) + roll (2).
+        For example <a href="#" data-roll="090103">090103</a> means class 9, section 1, roll 3.
+        Other examples: <a href="#" data-roll="030104">030104</a>, <a href="#" data-roll="100103">100103</a>
+      </p>
+    </div>
+
+    <div class="side-box">
+      <h3>Quick links</h3>
+      <ul class="links">
+        <li><a href="login.html">Student login (marks &amp; attendance)</a></li>
+        <li><a href="login.html?as=teacher">Teacher portal login</a></li>
+        <li><a href="login.html?as=admin">Office / Admin login</a></li>
+        <li><a href="admission.html">Admission enquiry</a></li>
+        <li><a href="result.html">Exam result page</a></li>
+        <li><a href="https://dhakaeducationboard.gov.bd" target="_blank" rel="noopener">Dhaka Education Board</a></li>
+        <li><a href="http://www.educationboardresults.gov.bd" target="_blank" rel="noopener">SSC results (education board)</a></li>
+      </ul>
+    </div>
+
+    <div class="side-box">
+      <h3>Office hours</h3>
+      <p>Sunday &ndash; Thursday<br>9:30 am &ndash; 4:30 pm<br><small class="muted">Closed on Friday, Saturday and government holidays</small></p>
+    </div>
+  </aside>
+</div>
+
+<footer class="foot">
+  <div class="wrap foot-grid">
+    <div>
+      <p lang="bn" class="foot-bn">তেরশ্রী কালী নারায়ণ ইনস্টিটিউশন</p>
+      <p>Terasree, Manikganj, Dhaka</p>
+    </div>
+    <div>
+      <a href="about.html">About</a> &middot; <a href="academic.html">Academic</a> &middot; <a href="admission.html">Admission</a> &middot;
+      <a href="notices.html">Notices</a> &middot; <a href="contact.html">Contact</a>
+    </div>
+    <div class="visits">Visitors: <span id="visits">------</span></div>
+  </div>
+  <div class="wrap foot-note">
+    &copy; <span id="year"></span> Terasree Kali Narayan Institution. Made as a web technology class project &ndash; students, marks, phone numbers and emails on this site are sample data.
+  </div>
+</footer>
+
+<div class="dlg" id="resultDlg" role="dialog" aria-modal="true" aria-labelledby="rTitle">
+  <div class="dlg-box" id="resultBox"></div>
+</div>
+
+<script src="js/common.js"></script>
+<script src="js/home.js"></script>
+</body>
+</html>

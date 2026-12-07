@@ -123,6 +123,11 @@ table { border-collapse: collapse; width: 100%; }
 .steps li { margin-bottom: 8px; }
 
 .box { border: 1px solid var(--line); background: #fbfaf6; padding: 18px; }
+.box h3 { margin-top: 0; }
+.result-inline { margin-top: 22px; padding-top: 18px; border-top: 2px solid var(--line); }
+.result-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
+.result-head h3 { margin: 0; color: var(--green); font-size: 1.25rem; }
+.result-head p { margin: 2px 0 0; color: var(--soft); font-size: .94rem; }
 .form label { display: block; font-weight: 600; font-size: .92rem; margin-bottom: 12px; }
 input, select, textarea {
   display: block; width: 100%; margin-top: 4px; padding: 8px 10px;

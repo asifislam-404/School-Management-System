@@ -40,14 +40,14 @@
 
 <nav class="mainnav" id="mainNav" aria-label="Main menu">
   <div class="wrap">
-    <a href="#home" class="on">Home</a>
-    <a href="#about">About</a>
-    <a href="#academic">Academic</a>
-    <a href="#teachers">Teachers</a>
-    <a href="#admission">Admission</a>
-    <a href="#notices">Notices</a>
-    <a href="#result">Result</a>
-    <a href="#contact">Contact</a>
+    <a href="index.html" class="on" aria-current="page">Home</a>
+    <a href="about.html">About</a>
+    <a href="academic.html">Academic</a>
+    <a href="teachers.html">Teachers</a>
+    <a href="admission.html">Admission</a>
+    <a href="notices.html">Notices</a>
+    <a href="result.html">Result</a>
+    <a href="contact.html">Contact</a>
   </div>
 </nav>
 
@@ -69,19 +69,12 @@
 
 <div class="wrap page">
   <main class="col-main">
-
-    <section class="block" id="about">
+    <section class="block">
       <h2>Welcome to our school</h2>
       <p>
         Terasree Kali Narayan Institution is a secondary school in Terasree, Manikganj.
         Boys and girls from Terasree and the villages around it come here from Class 3 and stay with us
-        until they sit for the SSC. Most of our students walk or cycle to school, and many of their
-        parents studied in the same classrooms.
-      </p>
-      <p>
-        We follow the national curriculum of the Dhaka Education Board. Apart from classes, students take part in
-        scouting, debate, annual sports, the science fair and cultural programmes on national days.
-        The new three-storey academic building behind the main gate has more classrooms, a science lab and a computer lab.
+        until they sit for the SSC. We follow the national curriculum of the Dhaka Education Board.
       </p>
 
       <div class="headmsg">
@@ -109,114 +102,32 @@
           <tr><th>School time</th><td>Sunday to Thursday, 10:00 am to 4:00 pm</td></tr>
         </tbody>
       </table>
+      <p class="tiny"><a href="about.html">Read more about our school &rarr;</a></p>
     </section>
 
-    <section class="block" id="academic">
-      <h2>Academic</h2>
-      <p>Each subject is taken out of 100 marks. There are three exams in a year: first term, half-yearly and annual.</p>
-      <div class="table-scroll">
-        <table class="plain">
-          <thead><tr><th>Level</th><th>Classes</th><th>Subjects</th></tr></thead>
-          <tbody>
-            <tr><td>Primary</td><td>3, 4, 5</td><td>Bangla, English, Mathematics, Science, Bangladesh &amp; Global Studies, Religion</td></tr>
-            <tr><td>Junior secondary</td><td>6, 7, 8</td><td>Bangla, English, Mathematics, Science, BGS, ICT, Religion</td></tr>
-            <tr><td>Secondary (SSC)</td><td>9, 10</td><td>Bangla, English, Mathematics, Physics, Chemistry, Biology, ICT, Religion</td></tr>
-          </tbody>
-        </table>
-      </div>
-
-      <h3>Grading</h3>
-      <p>If a student gets F in any subject, the GPA becomes 0.00 for that exam.</p>
-      <table class="plain small" id="gradeTable">
-        <thead><tr><th>Marks</th><th>Letter grade</th><th>Grade point</th></tr></thead>
-        <tbody></tbody>
-      </table>
-    </section>
-
-    <section class="block" id="teachers">
-      <h2>Our teachers</h2>
-      <div class="teacher-list" id="teacherList"><p class="muted">Loading...</p></div>
-    </section>
-
-    <section class="block" id="admission">
-      <h2>Admission 2027</h2>
-      <p>Admission is going on for Class 3 to Class 9. Seats are limited in each class.</p>
+    <section class="block">
+      <h2>School directory</h2>
       <div class="two">
-        <div>
-          <h3>How to apply</h3>
-          <ol class="steps">
-            <li>Collect the form from the school office or send the enquiry form on this page.</li>
-            <li>Submit the form with a copy of the birth certificate, the last report card and two passport size photos.</li>
-            <li>Sit for a short admission test (Bangla, English and Mathematics).</li>
-            <li>If selected, complete the admission within seven days.</li>
-          </ol>
-          <h3>Important dates</h3>
-          <table class="plain small">
-            <tbody>
-              <tr><td>Last date to submit form</td><td><b>20 December 2026</b></td></tr>
-              <tr><td>Admission test</td><td><b>27 December 2026</b>, 10:00 am</td></tr>
-              <tr><td>Result of the test</td><td><b>29 December 2026</b></td></tr>
-              <tr><td>New classes start</td><td><b>1 January 2027</b></td></tr>
-            </tbody>
-          </table>
+        <div class="box">
+          <h3>Academic &amp; grading</h3>
+          <p>Class 3 to SSC subjects, three annual exams, and Dhaka Education Board GPA rules.</p>
+          <a class="btn small light" href="academic.html">View curriculum &rarr;</a>
         </div>
-        <form class="box form" id="admissionForm">
-          <h3>Admission enquiry</h3>
-          <p class="muted">The office will call you back within two working days.</p>
-          <label>Student's name<input name="student_name" required></label>
-          <label>Class
-            <select name="class" required>
-              <option value="">Select class</option>
-              <option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option>
-            </select>
-          </label>
-          <label>Guardian's name<input name="parent_name" required></label>
-          <label>Mobile number<input name="phone" type="tel" placeholder="01XXXXXXXXX" required></label>
-          <label>Message (optional)<textarea name="message" rows="3"></textarea></label>
-          <button type="submit" class="btn">Submit</button>
-          <p class="msg" role="status"></p>
-        </form>
-      </div>
-    </section>
-
-    <section class="block" id="notices">
-      <h2>Notice board</h2>
-      <div class="notice-tools">
-        <label>Show
-          <select id="noticeType">
-            <option value="">All notices</option>
-            <option>Exam</option><option>Admission</option><option>Event</option><option>Holiday</option><option>General</option>
-          </select>
-        </label>
-      </div>
-      <div id="noticeTable"><p class="muted">Loading...</p></div>
-    </section>
-
-    <section class="block" id="contact">
-      <h2>Contact us</h2>
-      <div class="two">
-        <div>
-          <p class="address">
-            <b>Terasree Kali Narayan Institution</b><br>
-            Terasree, Manikganj<br>
-            Dhaka, Bangladesh
-          </p>
-          <p>
-            Phone: 01700-000000 <small class="muted">(demo)</small><br>
-            Email: office@tkni.example <small class="muted">(demo)</small><br>
-            Office: Sunday to Thursday, 9:30 am to 4:30 pm
-          </p>
-          <p><a href="https://www.openstreetmap.org/search?query=Terasree%2C%20Manikganj" target="_blank" rel="noopener">See Terasree on the map &rarr;</a></p>
+        <div class="box">
+          <h3>Our teachers</h3>
+          <p>Meet the Head Teacher and subject faculty across Bangla, English, Science, and ICT.</p>
+          <a class="btn small light" href="teachers.html">Meet the teachers &rarr;</a>
         </div>
-        <form class="box form" id="contactForm">
-          <h3>Write to us</h3>
-          <label>Name<input name="name" required></label>
-          <label>Email<input name="email" type="email" required></label>
-          <label>Subject<input name="subject"></label>
-          <label>Message<textarea name="message" rows="5" required></textarea></label>
-          <button type="submit" class="btn">Send</button>
-          <p class="msg" role="status"></p>
-        </form>
+        <div class="box">
+          <h3>Admission 2027</h3>
+          <p>Application steps, important admission test dates, and online guardian enquiry form.</p>
+          <a class="btn small light" href="admission.html">Apply or enquire &rarr;</a>
+        </div>
+        <div class="box">
+          <h3>Exam results</h3>
+          <p>Look up subject marks, GPA, merit position, and print marksheets by 6-digit roll.</p>
+          <a class="btn small light" href="result.html">Check results &rarr;</a>
+        </div>
       </div>
     </section>
   </main>
@@ -225,7 +136,7 @@
     <div class="side-box">
       <h3>Notice board</h3>
       <ul class="side-notices" id="sideNotices"><li class="muted">Loading...</li></ul>
-      <a class="more" href="#notices">All notices &raquo;</a>
+      <a class="more" href="notices.html">All notices &raquo;</a>
     </div>
 
     <div class="side-box" id="result">
@@ -251,7 +162,8 @@
         <li><a href="login.html">Student login (marks &amp; attendance)</a></li>
         <li><a href="login.html?as=teacher">Teacher portal login</a></li>
         <li><a href="login.html?as=admin">Office / Admin login</a></li>
-        <li><a href="#admission">Admission enquiry</a></li>
+        <li><a href="admission.html">Admission enquiry</a></li>
+        <li><a href="result.html">Exam result page</a></li>
         <li><a href="https://dhakaeducationboard.gov.bd" target="_blank" rel="noopener">Dhaka Education Board</a></li>
         <li><a href="http://www.educationboardresults.gov.bd" target="_blank" rel="noopener">SSC results (education board)</a></li>
       </ul>
@@ -271,8 +183,8 @@
       <p>Terasree, Manikganj, Dhaka</p>
     </div>
     <div>
-      <a href="#about">About</a> &middot; <a href="#academic">Academic</a> &middot; <a href="#admission">Admission</a> &middot;
-      <a href="#notices">Notices</a> &middot; <a href="#contact">Contact</a>
+      <a href="about.html">About</a> &middot; <a href="academic.html">Academic</a> &middot; <a href="admission.html">Admission</a> &middot;
+      <a href="notices.html">Notices</a> &middot; <a href="contact.html">Contact</a>
     </div>
     <div class="visits">Visitors: <span id="visits">------</span></div>
   </div>
