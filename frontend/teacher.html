@@ -56,6 +56,14 @@
     <section class="tab" id="tab-dashboard">
       <section class="panel idcard" id="tSummaryCard"></section>
       <div class="stat-grid" id="tStats"></div>
+      <section class="panel">
+        <div class="panel-top">
+          <h2>My Assigned Courses &mdash; Attendance Control</h2>
+          <button class="btn small light" type="button" id="tDashRefreshCoursesBtn">Refresh Courses</button>
+        </div>
+        <p class="tiny">Each assigned course manages attendance independently. Start Face Recognition Attendance (1&ndash;20 minutes) or take Manual Attendance per course.</p>
+        <div class="course-grid" id="tDashCourseCards"></div>
+      </section>
       <div class="panel flush">
         <h2 class="pad">My Assigned Classes, Sections &amp; Subjects</h2>
         <div class="table-scroll">
@@ -108,6 +116,15 @@
 
     <!-- Face Recognition Attendance -->
     <section class="tab" id="tab-face-attendance" hidden>
+      <section class="panel">
+        <div class="panel-top">
+          <h2>Course-Wise Face Recognition Attendance</h2>
+          <button class="btn small light" type="button" id="tfaCoursesRefreshBtn">Refresh Courses</button>
+        </div>
+        <p class="tiny">Activate Face Attendance independently for any of your assigned courses. Other courses and teachers remain unaffected.</p>
+        <div class="course-grid" id="tfaCourseCards"></div>
+      </section>
+
       <div class="filters panel">
         <label>Academic Session
           <select id="tfaSession"></select>
@@ -118,8 +135,8 @@
         <label>Section
           <select id="tfaSection"></select>
         </label>
-        <label>Subject (optional)
-          <select id="tfaSubject"><option value="">Daily Section Attendance</option></select>
+        <label>Assigned Course (Subject)
+          <select id="tfaSubject"></select>
         </label>
         <label>Date
           <input type="date" id="tfaDate">
@@ -176,8 +193,8 @@
             <h2 style="margin:0;">Live Student Attendance</h2>
             <div class="filter-pills" id="tfaFilterPills">
               <button type="button" class="btn small light on" data-tfa-filter="ALL">All</button>
-              <button type="button" class="btn small light" data-tfa-filter="Present">Present</button>
-              <button type="button" class="btn small light" data-tfa-filter="Pending">Pending</button>
+              <button type="button" class="btn small light" data-tfa-filter="Present">Submitted / Present</button>
+              <button type="button" class="btn small light" data-tfa-filter="Pending">Not Submitted</button>
               <button type="button" class="btn small light" data-tfa-filter="Absent">Absent</button>
             </div>
           </div>

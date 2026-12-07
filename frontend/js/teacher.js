@@ -3,6 +3,7 @@
 let teacherProfile = null;
 let myAssignments = [];
 let myClassSections = [];
+let myCourses = [];
 let myPermissions = { can_edit_attendance: false, can_edit_marks: true };
 let allExaminations = [];
 let taEditMode = false;
@@ -20,11 +21,12 @@ $("#logoutTop").addEventListener("click", doLogout);
 $("#logoutSide").addEventListener("click", doLogout);
 $("#sideToggle").addEventListener("click", () => $("#teacherNav").classList.toggle("open"));
 
-Promise.all([api("/teacher/me"), api("/teacher/examinations")])
-  .then(([meData, exams]) => {
+Promise.all([api("/teacher/me"), api("/teacher/examinations"), api("/teacher/courses").catch(() => [])])
+  .then(([meData, exams, courses]) => {
     teacherProfile = meData.teacher;
     myAssignments = meData.assignments || [];
     myClassSections = meData.class_sections || [];
+    myCourses = courses || [];
     myPermissions = meData.permissions || myPermissions;
     allExaminations = exams || [];
 
@@ -59,6 +61,64 @@ let tfaRemainingSec = 0;
 let tfaActiveSessionId = null;
 let tfaLivePayload = null;
 let tfaStatusFilter = "ALL";
+let tCourseCdTimer = null;
+let tDashPollTimer = null;
+
+function fmtLocalClock(isoStr, fallback) {
+  if (isoStr) {
+    const d = new Date(isoStr);
+    if (!isNaN(d.getTime())) {
+      return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", hour12: true });
+    }
+  }
+  return fallback || "-";
+}
+
+function stopCourseCardCountdown() {
+  if (tCourseCdTimer) {
+    clearInterval(tCourseCdTimer);
+    tCourseCdTimer = null;
+  }
+}
+
+function stopTeacherDashPolling() {
+  if (tDashPollTimer) {
+    clearInterval(tDashPollTimer);
+    tDashPollTimer = null;
+  }
+}
+
+function startTeacherDashPolling() {
+  stopTeacherDashPolling();
+  tDashPollTimer = setInterval(() => {
+    const dash = $("#tab-dashboard");
+    const faceTab = $("#tab-face-attendance");
+    if ((dash && !dash.hidden) || (faceTab && !faceTab.hidden)) {
+      refreshTeacherCourses();
+    } else {
+      stopTeacherDashPolling();
+    }
+  }, 4000);
+}
+
+function startCourseCardCountdown() {
+  stopCourseCardCountdown();
+  const hasActive = myCourses.some((c) => c.active_session && c.active_session.status === "ACTIVE");
+  if (!hasActive) return;
+  tCourseCdTimer = setInterval(() => {
+    let anyLeft = false;
+    $$("[data-course-cd]").forEach((el) => {
+      let sec = Math.max(0, Number(el.dataset.courseCd || 0) - 1);
+      el.dataset.courseCd = String(sec);
+      el.textContent = `Remaining: ${fmtCountdown(sec)}`;
+      if (sec > 0) anyLeft = true;
+    });
+    if (!anyLeft) {
+      stopCourseCardCountdown();
+      refreshTeacherCourses();
+    }
+  }, 1000);
+}
 
 function stopTfaPolling() {
   if (tfaPollTimer) {
@@ -85,6 +145,10 @@ function isFaceMethod(m) {
 function openTab(name) {
   if (!TABS[name]) name = "dashboard";
   if (name !== "face-attendance") stopTfaPolling();
+  if (name !== "dashboard" && name !== "face-attendance") {
+    stopCourseCardCountdown();
+    stopTeacherDashPolling();
+  }
   $$(".tab").forEach((t) => (t.hidden = t.id !== "tab-" + name));
   $$("#teacherNav a").forEach((a) => a.classList.toggle("on", a.dataset.tab === name));
   $("#teacherNav").classList.remove("open");
@@ -176,7 +240,7 @@ function initCascades() {
   if (!$("#tfaDate").value) $("#tfaDate").value = new Date().toISOString().slice(0, 10);
   setupCascade($("#taSession"), $("#taClass"), $("#taSection"), $("#taSubject"), { optionalSubject: true });
   setupCascade($("#trSession"), $("#trClass"), $("#trSection"), $("#trSubject"), { optionalSubject: true });
-  setupCascade($("#tfaSession"), $("#tfaClass"), $("#tfaSection"), $("#tfaSubject"), { optionalSubject: true });
+  setupCascade($("#tfaSession"), $("#tfaClass"), $("#tfaSection"), $("#tfaSubject"), { optionalSubject: false });
   setupCascade($("#tmSession"), $("#tmClass"), $("#tmSection"), $("#tmSubject"), {
     optionalSubject: false,
     onReady: refreshExamDropdown,
@@ -198,6 +262,172 @@ function refreshExamDropdown() {
     : `<option value="">No matching examinations</option>`;
 }
 
+function renderTeacherCourseCards(containerSelector) {
+  const box = $(containerSelector);
+  if (!box) return;
+  if (!myCourses.length) {
+    box.innerHTML = `<p class="muted">No courses have been assigned to you yet. Please contact Admin.</p>`;
+    return;
+  }
+  const timerOpts = Array.from({ length: 20 }, (_, i) => i + 1)
+    .map((m) => `<option value="${m}"${m === 10 ? " selected" : ""}>${m} min</option>`)
+    .join("");
+
+  box.innerHTML = myCourses.map((c) => {
+    const act = c.active_session;
+    const isAct = act && act.status === "ACTIVE";
+    const isPaused = act && act.status === "PAUSED";
+    const isLive = isAct || isPaused;
+    const statusBadge = isAct
+      ? `<span class="pill active">ACTIVE</span>`
+      : isPaused
+        ? `<span class="pill paused">PAUSED</span>`
+        : `<span class="pill stopped">INACTIVE</span>`;
+    return `
+      <article class="course-card ${isAct ? "is-active" : ""}" data-course-key="${c.academic_session_id}-${c.class_id}-${c.section_id}-${c.subject_id}">
+        <div class="course-card-head">
+          <div>
+            <h3>${esc(c.subject_name)}${c.subject_code ? ` <small class="mono muted">(${esc(c.subject_code)})</small>` : ""}</h3>
+            <div class="course-card-meta">${esc(c.class_name)} &middot; ${esc(c.section_name)} &middot; ${esc(c.session_name)}</div>
+          </div>
+          ${statusBadge}
+        </div>
+        <div class="course-card-stats">
+          <span>Enrolled: <b>${c.enrolled_students || 0}</b></span>
+          ${isLive ? `
+            <span>Face Verified: <b>${act.face_verified_count || 0}</b> / ${act.total_students || c.enrolled_students || 0}</span>
+            <span>Present: <b>${act.present_count || 0}</b></span>
+            <span>Expires: <b>${esc(fmtLocalClock(act.expires_at_iso, act.expires_at))}</b></span>
+            <span class="mono" data-course-cd="${act.remaining_seconds || 0}">${isAct ? `Remaining: ${fmtCountdown(act.remaining_seconds || 0)}` : `Paused (${fmtCountdown(act.remaining_seconds || 0)})`}</span>
+          ` : `
+            <span>${c.latest_session ? `Last Session: ${niceDate(c.latest_session.attendance_date)} (${esc(c.latest_session.status)}, ${c.latest_session.present_count}/${c.latest_session.total_students} Present)` : "No face session started yet"}</span>
+          `}
+        </div>
+        <div class="course-card-actions">
+          ${isLive ? `
+            <button type="button" class="btn small" data-cc-live="${act.id}">Open Live View</button>
+            <button type="button" class="btn small red" data-cc-stop="${act.id}">Close Attendance</button>
+            <button type="button" class="btn small outline" data-cc-manual data-ses="${c.academic_session_id}" data-cls="${c.class_id}" data-sec="${c.section_id}" data-sub="${c.subject_id}">Manual Attendance</button>
+          ` : `
+            <select class="cc-dur" aria-label="Timer duration">${timerOpts}</select>
+            <button type="button" class="btn small" data-cc-start data-ses="${c.academic_session_id}" data-cls="${c.class_id}" data-sec="${c.section_id}" data-sub="${c.subject_id}">Start Face Attendance</button>
+            <button type="button" class="btn small outline" data-cc-manual data-ses="${c.academic_session_id}" data-cls="${c.class_id}" data-sec="${c.section_id}" data-sub="${c.subject_id}">Manual Attendance</button>
+            <button type="button" class="btn small light" data-cc-history data-ses="${c.academic_session_id}" data-cls="${c.class_id}" data-sec="${c.section_id}" data-sub="${c.subject_id}">History</button>
+          `}
+        </div>
+      </article>`;
+  }).join("");
+  startCourseCardCountdown();
+}
+
+async function refreshTeacherCourses() {
+  try {
+    myCourses = await api("/teacher/courses");
+    renderTeacherCourseCards("#tDashCourseCards");
+    renderTeacherCourseCards("#tfaCourseCards");
+  } catch (_) {}
+}
+
+function selectCourseInAttendanceTab(ses, cls, sec, sub) {
+  $("#taSession").value = ses;
+  $("#taSession").dispatchEvent(new Event("change"));
+  $("#taClass").value = cls;
+  $("#taClass").dispatchEvent(new Event("change"));
+  $("#taSection").value = sec;
+  $("#taSection").dispatchEvent(new Event("change"));
+  if (sub) $("#taSubject").value = sub;
+}
+
+function selectCourseInFaceTab(ses, cls, sec, sub) {
+  $("#tfaSession").value = ses;
+  $("#tfaSession").dispatchEvent(new Event("change"));
+  $("#tfaClass").value = cls;
+  $("#tfaClass").dispatchEvent(new Event("change"));
+  $("#tfaSection").value = sec;
+  $("#tfaSection").dispatchEvent(new Event("change"));
+  if (sub) $("#tfaSubject").value = sub;
+}
+
+async function handleCourseCardClick(e) {
+  const startBtn = e.target.closest("[data-cc-start]");
+  if (startBtn) {
+    const card = startBtn.closest(".course-card");
+    const dur = Number($(".cc-dur", card)?.value || 10);
+    const dt = ($("#tfaDate") && $("#tfaDate").value) || new Date().toISOString().slice(0, 10);
+    startBtn.disabled = true;
+    try {
+      const payload = await api("/teacher/attendance-sessions/start", {
+        method: "POST",
+        body: {
+          academic_session_id: +startBtn.dataset.ses,
+          class_id: +startBtn.dataset.cls,
+          section_id: +startBtn.dataset.sec,
+          subject_id: +startBtn.dataset.sub,
+          attendance_date: dt,
+          duration_minutes: dur,
+        },
+      });
+      flash(`Face Attendance started (${dur} min timer)`);
+      selectCourseInFaceTab(startBtn.dataset.ses, startBtn.dataset.cls, startBtn.dataset.sec, startBtn.dataset.sub);
+      await refreshTeacherCourses();
+      openTab("face-attendance");
+      renderLiveAttendancePayload(payload);
+      loadTeacherAttendanceSessions();
+    } catch (err) {
+      failed(err);
+    } finally {
+      startBtn.disabled = false;
+    }
+    return;
+  }
+
+  const liveBtn = e.target.closest("[data-cc-live]");
+  if (liveBtn) {
+    const sid = +liveBtn.dataset.ccLive;
+    openTab("face-attendance");
+    loadLiveAttendanceSession(sid);
+    return;
+  }
+
+  const stopBtn = e.target.closest("[data-cc-stop]");
+  if (stopBtn) {
+    const sid = +stopBtn.dataset.ccStop;
+    if (!confirm("Close this course face attendance session? Students will no longer be able to scan their faces.")) return;
+    try {
+      const payload = await api(`/teacher/attendance-sessions/${sid}/stop`, { method: "POST" });
+      flash("Attendance session closed");
+      await refreshTeacherCourses();
+      if (!$("#tab-face-attendance").hidden) {
+        renderLiveAttendancePayload(payload);
+        loadTeacherAttendanceSessions();
+      }
+    } catch (err) { failed(err); }
+    return;
+  }
+
+  const manBtn = e.target.closest("[data-cc-manual]");
+  if (manBtn) {
+    selectCourseInAttendanceTab(manBtn.dataset.ses, manBtn.dataset.cls, manBtn.dataset.sec, manBtn.dataset.sub);
+    openTab("attendance");
+    loadAttendanceSheet();
+    return;
+  }
+
+  const histBtn = e.target.closest("[data-cc-history]");
+  if (histBtn) {
+    selectCourseInAttendanceTab(histBtn.dataset.ses, histBtn.dataset.cls, histBtn.dataset.sec, histBtn.dataset.sub);
+    openTab("attendance");
+    $("#taForm").hidden = true;
+    loadAttendanceHistory();
+    loadAttendanceEditHistory();
+  }
+}
+
+$("#tDashCourseCards").addEventListener("click", handleCourseCardClick);
+$("#tfaCourseCards").addEventListener("click", handleCourseCardClick);
+$("#tDashRefreshCoursesBtn").addEventListener("click", refreshTeacherCourses);
+$("#tfaCoursesRefreshBtn").addEventListener("click", refreshTeacherCourses);
+
 // ----- Dashboard -----
 function renderDashboard() {
   const t = teacherProfile;
@@ -209,18 +439,22 @@ function renderDashboard() {
       <p class="rollno">Teacher ID: <b>${esc(t.teacher_code)}</b></p>
     </div>
     <div class="id-last">
-      <small>Assigned Sections</small>
-      <b>${myClassSections.length}</b>
-      <span>${myAssignments.length} subject assignment(s)</span>
+      <small>Assigned Courses</small>
+      <b>${myAssignments.length}</b>
+      <span>${myClassSections.length} section(s)</span>
     </div>`;
 
   const uniqueCls = new Set(myClassSections.map((x) => `${x.academic_session_id}-${x.class_id}`));
-  const totalStudents = myClassSections.reduce((acc, x) => acc + (x.student_count || 0), 0);
+  const activeCount = myCourses.filter((c) => c.active_session && c.active_session.status === "ACTIVE").length;
   $("#tStats").innerHTML = `
     <div class="stat-card"><small>Assigned Classes</small><b>${uniqueCls.size}</b></div>
     <div class="stat-card"><small>Assigned Sections</small><b>${myClassSections.length}</b></div>
-    <div class="stat-card"><small>Assigned Subjects</small><b>${myAssignments.length}</b></div>
-    <div class="stat-card"><small>Students in Sections</small><b>${totalStudents}</b></div>`;
+    <div class="stat-card"><small>Assigned Courses</small><b>${myAssignments.length}</b></div>
+    <div class="stat-card"><small>Active Face Sessions</small><b>${activeCount}</b></div>`;
+
+  renderTeacherCourseCards("#tDashCourseCards");
+  refreshTeacherCourses();
+  startTeacherDashPolling();
 
   $("#tDashAssignTable tbody").innerHTML = myAssignments.length ? myAssignments.map((a) => `
     <tr>
@@ -230,7 +464,8 @@ function renderDashboard() {
       <td>${esc(a.subject_name)}</td>
       <td>${a.is_class_teacher ? `<span class="pill active">Class Teacher</span>` : "Subject Teacher"}</td>
       <td class="acts">
-        <a href="#" data-go="attendance" data-ses="${a.academic_session_id}" data-cls="${a.class_id}" data-sec="${a.section_id}">Take Attendance</a>
+        <a href="#" data-go="face" data-ses="${a.academic_session_id}" data-cls="${a.class_id}" data-sec="${a.section_id}" data-sub="${a.subject_id}">Face Attendance</a>
+        <a href="#" data-go="attendance" data-ses="${a.academic_session_id}" data-cls="${a.class_id}" data-sec="${a.section_id}" data-sub="${a.subject_id}">Manual Attendance</a>
         <a href="#" data-go="marks" data-ses="${a.academic_session_id}" data-cls="${a.class_id}" data-sec="${a.section_id}" data-sub="${a.subject_id}">Enter Marks</a>
       </td>
     </tr>`).join("") : `<tr><td colspan="6" class="muted">No classes or subjects have been assigned to you yet. Please contact Admin.</td></tr>`;
@@ -240,13 +475,11 @@ $("#tDashAssignTable").addEventListener("click", (e) => {
   const a = e.target.closest("[data-go]");
   if (!a) return;
   e.preventDefault();
-  if (a.dataset.go === "attendance") {
-    $("#taSession").value = a.dataset.ses;
-    $("#taSession").dispatchEvent(new Event("change"));
-    $("#taClass").value = a.dataset.cls;
-    $("#taClass").dispatchEvent(new Event("change"));
-    $("#taSection").value = a.dataset.sec;
-    $("#taSection").dispatchEvent(new Event("change"));
+  if (a.dataset.go === "face") {
+    selectCourseInFaceTab(a.dataset.ses, a.dataset.cls, a.dataset.sec, a.dataset.sub);
+    openTab("face-attendance");
+  } else if (a.dataset.go === "attendance") {
+    selectCourseInAttendanceTab(a.dataset.ses, a.dataset.cls, a.dataset.sec, a.dataset.sub);
     openTab("attendance");
     loadAttendanceSheet();
   } else if (a.dataset.go === "marks") {
@@ -504,10 +737,13 @@ async function loadAttendanceEditHistory() {
   const ses = $("#taSession").value;
   const cls = $("#taClass").value;
   const sec = $("#taSection").value;
+  const sub = $("#taSubject").value;
   if (!ses || !cls || !sec) return;
+  const q = new URLSearchParams({ session_id: ses, class_id: cls, section_id: sec });
+  if (sub) q.set("subject_id", sub);
   let list;
   try {
-    list = await api(`/teacher/attendance/edit-history?session_id=${ses}&class_id=${cls}&section_id=${sec}`);
+    list = await api(`/teacher/attendance/edit-history?` + q);
   } catch (err) { return; }
   $("#taEditHistoryTable tbody").innerHTML = list.length ? list.map((h) => `
     <tr>
@@ -679,6 +915,9 @@ $("#tPwForm").addEventListener("submit", async (e) => {
 
 // ----- Face Recognition Attendance Sessions -----
 function initFaceAttendanceTab() {
+  renderTeacherCourseCards("#tfaCourseCards");
+  refreshTeacherCourses();
+  startTeacherDashPolling();
   loadTeacherAttendanceSessions();
   if (tfaActiveSessionId) {
     loadLiveAttendanceSession(tfaActiveSessionId);
@@ -786,8 +1025,8 @@ $("#tfaStartBtn").addEventListener("click", async () => {
   const sub = Number($("#tfaSubject").value || 0);
   const dt = $("#tfaDate").value;
   const durationMinutes = Number($("#tfaDuration").value || 10);
-  if (!ses || !cls || !sec) {
-    return flash("Please select Academic Session, Class and Section", false);
+  if (!ses || !cls || !sec || !sub) {
+    return flash("Please select Academic Session, Class, Section and Assigned Course", false);
   }
   try {
     const payload = await api("/teacher/attendance-sessions/start", {
@@ -804,6 +1043,7 @@ $("#tfaStartBtn").addEventListener("click", async () => {
     flash(`Face Attendance started (${durationMinutes} min timer)`);
     renderLiveAttendancePayload(payload);
     loadTeacherAttendanceSessions();
+    refreshTeacherCourses();
   } catch (err) {
     failed(err);
   }
@@ -826,7 +1066,7 @@ function renderLiveAttendancePayload(payload) {
 
   $("#tfaLiveBox").hidden = false;
   $("#tfaTitle").textContent = `${ses.class_name} · ${ses.section_name} · ${ses.subject_name}`;
-  $("#tfaMeta").textContent = `Session Code: ${ses.session_code} · Date: ${niceDate(ses.attendance_date)} · Timer: ${ses.duration_minutes || 10} min · Started: ${ses.start_time}`;
+  $("#tfaMeta").textContent = `Session Code: ${ses.session_code} · Date: ${niceDate(ses.attendance_date)} · Timer: ${ses.duration_minutes || 10} min · Started: ${fmtLocalClock(ses.start_time_iso, ses.start_time)} · Expires: ${fmtLocalClock(ses.expires_at_iso, ses.expires_at)}`;
   $("#tfaStatusBadge").innerHTML = sessionStatusPill(ses.status);
 
   const isActive = ses.status === "ACTIVE";
@@ -903,9 +1143,10 @@ async function changeTfaSessionState(action) {
   if (!tfaActiveSessionId) return;
   try {
     const payload = await api(`/teacher/attendance-sessions/${tfaActiveSessionId}/${action}`, { method: "POST" });
-    flash(`Attendance session ${action}d`);
+    flash(`Attendance session ${action === "stop" ? "closed" : action + "d"}`);
     renderLiveAttendancePayload(payload);
     loadTeacherAttendanceSessions();
+    refreshTeacherCourses();
   } catch (err) {
     failed(err);
   }
@@ -931,6 +1172,7 @@ $("#tfaLiveTable").addEventListener("click", async (e) => {
     flash(`Marked student as ${status}`);
     renderLiveAttendancePayload(payload);
     loadTeacherAttendanceSessions();
+    refreshTeacherCourses();
   } catch (err) {
     failed(err);
   }
