@@ -810,6 +810,10 @@ func adminAddSubject(w http.ResponseWriter, r *http.Request) {
 	sid, _ := res.LastInsertId()
 	for _, cid := range f.ClassIDs {
 		tx.Exec("INSERT OR IGNORE INTO class_subjects (class_id, subject_id) VALUES (?, ?)", cid, sid)
+		tx.Exec(`INSERT OR IGNORE INTO student_subject_assignments (student_id, subject_id, class_id, section_id, academic_session_id)
+			SELECT sca.student_id, ?, sca.class_id, sca.section_id, sca.academic_session_id
+			FROM student_class_assignments sca
+			WHERE sca.class_id = ?`, sid, cid)
 	}
 	if err := tx.Commit(); err != nil {
 		sendError(w, 500, "Database error")
@@ -850,9 +854,24 @@ func adminUpdateSubject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if f.ClassIDs != nil {
+		prevClasses := map[int]bool{}
+		if pRows, err := tx.Query("SELECT class_id FROM class_subjects WHERE subject_id = ?", id); err == nil {
+			for pRows.Next() {
+				var pc int
+				pRows.Scan(&pc)
+				prevClasses[pc] = true
+			}
+			pRows.Close()
+		}
 		tx.Exec("DELETE FROM class_subjects WHERE subject_id = ?", id)
 		for _, cid := range f.ClassIDs {
 			tx.Exec("INSERT OR IGNORE INTO class_subjects (class_id, subject_id) VALUES (?, ?)", cid, id)
+			if !prevClasses[cid] {
+				tx.Exec(`INSERT OR IGNORE INTO student_subject_assignments (student_id, subject_id, class_id, section_id, academic_session_id)
+					SELECT sca.student_id, ?, sca.class_id, sca.section_id, sca.academic_session_id
+					FROM student_class_assignments sca
+					WHERE sca.class_id = ?`, id, cid)
+			}
 		}
 	}
 	if err := tx.Commit(); err != nil {
@@ -938,6 +957,10 @@ func adminAssignStudent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var prevClassID int
+	_ = tx.QueryRow(`SELECT class_id FROM student_class_assignments WHERE student_id = ? AND academic_session_id = ?`,
+		f.StudentID, f.AcademicSessionID).Scan(&prevClassID)
+
 	if f.AcademicSessionID == activeSessionID() {
 		tx.Exec("UPDATE student_class_assignments SET is_current = 0 WHERE student_id = ?", f.StudentID)
 		newRoll := rollCode(classCode, secCode, f.ClassRoll)
@@ -955,6 +978,17 @@ func adminAssignStudent(w http.ResponseWriter, r *http.Request) {
 		f.StudentID, f.ClassID, f.SectionID, f.AcademicSessionID, f.ClassRoll); err != nil {
 		sendError(w, 409, "That class roll is already taken in the target section and session")
 		return
+	}
+
+	if prevClassID == f.ClassID && prevClassID > 0 {
+		tx.Exec(`UPDATE student_subject_assignments SET section_id = ? WHERE student_id = ? AND academic_session_id = ?`,
+			f.SectionID, f.StudentID, f.AcademicSessionID)
+	} else {
+		tx.Exec(`DELETE FROM student_subject_assignments WHERE student_id = ? AND academic_session_id = ?`,
+			f.StudentID, f.AcademicSessionID)
+		tx.Exec(`INSERT OR IGNORE INTO student_subject_assignments (student_id, subject_id, class_id, section_id, academic_session_id)
+			SELECT ?, cs.subject_id, ?, ?, ? FROM class_subjects cs WHERE cs.class_id = ?`,
+			f.StudentID, f.ClassID, f.SectionID, f.AcademicSessionID, f.ClassID)
 	}
 
 	insertAuditLogTx(tx, "ADMIN", 0, getEnv("ADMIN_USERNAME", "admin"), "STUDENT_TRANSFERRED", "student", f.StudentID,
@@ -1055,6 +1089,10 @@ func adminPromoteStudents(w http.ResponseWriter, r *http.Request) {
 			sendError(w, 409, "Failed to assign promoted student")
 			return
 		}
+		tx.Exec(`INSERT OR IGNORE INTO student_subject_assignments (student_id, subject_id, class_id, section_id, academic_session_id)
+			SELECT ?, cs.subject_id, ?, ?, ? FROM class_subjects cs WHERE cs.class_id = ?
+			AND NOT EXISTS (SELECT 1 FROM student_subject_assignments ssa WHERE ssa.student_id = ? AND ssa.academic_session_id = ?)`,
+			sid, f.ToClassID, f.ToSectionID, f.ToSessionID, f.ToClassID, sid, f.ToSessionID)
 		promoted++
 	}
 	insertAuditLogTx(tx, "ADMIN", 0, getEnv("ADMIN_USERNAME", "admin"), "STUDENTS_PROMOTED", "section", f.ToSectionID,
@@ -1173,12 +1211,13 @@ func adminGetTeacherAssignments(w http.ResponseWriter, r *http.Request) {
 
 func adminAddAssignment(w http.ResponseWriter, r *http.Request) {
 	var f struct {
-		TeacherID         int  `json:"teacher_id"`
-		ClassID           int  `json:"class_id"`
-		SectionID         int  `json:"section_id"`
-		SubjectID         int  `json:"subject_id"`
-		AcademicSessionID int  `json:"academic_session_id"`
-		IsClassTeacher    bool `json:"is_class_teacher"`
+		TeacherID         int   `json:"teacher_id"`
+		ClassID           int   `json:"class_id"`
+		SectionID         int   `json:"section_id"`
+		SubjectID         int   `json:"subject_id"`
+		AcademicSessionID int   `json:"academic_session_id"`
+		IsClassTeacher    bool  `json:"is_class_teacher"`
+		EnrollStudents    *bool `json:"enroll_students"`
 	}
 	if readJSON(r, &f) != nil || f.TeacherID <= 0 || f.ClassID <= 0 || f.SectionID <= 0 || f.SubjectID <= 0 {
 		sendError(w, 400, "Teacher, class, section and subject are required")
@@ -1234,6 +1273,21 @@ func adminAddAssignment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, _ := res.LastInsertId()
+
+	if f.EnrollStudents == nil || *f.EnrollStudents {
+		var existingEnroll int
+		tx.QueryRow(`SELECT COUNT(*) FROM student_subject_assignments
+			WHERE academic_session_id = ? AND class_id = ? AND section_id = ? AND subject_id = ?`,
+			f.AcademicSessionID, f.ClassID, f.SectionID, f.SubjectID).Scan(&existingEnroll)
+		if existingEnroll == 0 {
+			tx.Exec(`INSERT OR IGNORE INTO student_subject_assignments (student_id, subject_id, class_id, section_id, academic_session_id)
+				SELECT sca.student_id, ?, sca.class_id, sca.section_id, sca.academic_session_id
+				FROM student_class_assignments sca
+				WHERE sca.academic_session_id = ? AND sca.class_id = ? AND sca.section_id = ?`,
+				f.SubjectID, f.AcademicSessionID, f.ClassID, f.SectionID)
+		}
+	}
+
 	if err := tx.Commit(); err != nil {
 		sendError(w, 500, "Database error")
 		return
@@ -1278,7 +1332,193 @@ func adminDeleteAssignment(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]bool{"ok": true})
 }
 
-// ===================== Admin Attendance Management & Reports =====================
+// ===================== Student Course Enrollments (Admin) =====================
+
+type StudentCourseEnrollmentDTO struct {
+	ID                int    `json:"id"`
+	StudentID         int    `json:"student_id"`
+	StudentRoll       string `json:"student_roll"`
+	StudentName       string `json:"student_name"`
+	ClassRoll         int    `json:"class_roll"`
+	SubjectID         int    `json:"subject_id"`
+	SubjectName       string `json:"subject_name"`
+	SubjectCode       string `json:"subject_code"`
+	ClassID           int    `json:"class_id"`
+	ClassName         string `json:"class_name"`
+	SectionID         int    `json:"section_id"`
+	SectionName       string `json:"section_name"`
+	AcademicSessionID int    `json:"academic_session_id"`
+	SessionName       string `json:"session_name"`
+	TeacherID         int    `json:"teacher_id"`
+	TeacherName       string `json:"teacher_name"`
+}
+
+func adminListStudentCourses(w http.ResponseWriter, r *http.Request) {
+	where, args := []string{"1=1"}, []any{}
+	if sesID, err := strconv.Atoi(r.URL.Query().Get("session_id")); err == nil && sesID > 0 {
+		where, args = append(where, "ssa.academic_session_id = ?"), append(args, sesID)
+	}
+	if cid, err := strconv.Atoi(r.URL.Query().Get("class_id")); err == nil && cid > 0 {
+		where, args = append(where, "ssa.class_id = ?"), append(args, cid)
+	}
+	if sid, err := strconv.Atoi(r.URL.Query().Get("section_id")); err == nil && sid > 0 {
+		where, args = append(where, "ssa.section_id = ?"), append(args, sid)
+	}
+	if subID, err := strconv.Atoi(r.URL.Query().Get("subject_id")); err == nil && subID > 0 {
+		where, args = append(where, "ssa.subject_id = ?"), append(args, subID)
+	}
+	if stuID, err := strconv.Atoi(r.URL.Query().Get("student_id")); err == nil && stuID > 0 {
+		where, args = append(where, "ssa.student_id = ?"), append(args, stuID)
+	}
+
+	rows, err := db.Query(`SELECT ssa.id, ssa.student_id, st.roll, st.name, st.class_roll,
+		ssa.subject_id, sub.name, sub.code,
+		ssa.class_id, c.name, ssa.section_id, sec.name,
+		ssa.academic_session_id, ses.name,
+		COALESCE(ssa.teacher_id, tsa.teacher_id, 0), COALESCE(t.name, '')
+		FROM student_subject_assignments ssa
+		JOIN students st ON st.id = ssa.student_id
+		JOIN subjects sub ON sub.id = ssa.subject_id
+		JOIN classes c ON c.id = ssa.class_id
+		JOIN sections sec ON sec.id = ssa.section_id
+		JOIN academic_sessions ses ON ses.id = ssa.academic_session_id
+		LEFT JOIN teacher_subject_assignments tsa ON tsa.id = (
+			SELECT tsa2.id FROM teacher_subject_assignments tsa2
+			WHERE tsa2.class_id = ssa.class_id AND tsa2.section_id = ssa.section_id
+			  AND tsa2.subject_id = ssa.subject_id AND tsa2.academic_session_id = ssa.academic_session_id
+			ORDER BY tsa2.id ASC LIMIT 1
+		)
+		LEFT JOIN teachers t ON t.id = COALESCE(ssa.teacher_id, tsa.teacher_id)
+		WHERE `+strings.Join(where, " AND ")+`
+		ORDER BY ses.is_active DESC, c.code, sec.code, st.class_roll, sub.name`, args...)
+	if err != nil {
+		sendError(w, 500, "Database error")
+		return
+	}
+	defer rows.Close()
+	list := []StudentCourseEnrollmentDTO{}
+	for rows.Next() {
+		var dto StudentCourseEnrollmentDTO
+		rows.Scan(&dto.ID, &dto.StudentID, &dto.StudentRoll, &dto.StudentName, &dto.ClassRoll,
+			&dto.SubjectID, &dto.SubjectName, &dto.SubjectCode,
+			&dto.ClassID, &dto.ClassName, &dto.SectionID, &dto.SectionName,
+			&dto.AcademicSessionID, &dto.SessionName, &dto.TeacherID, &dto.TeacherName)
+		list = append(list, dto)
+	}
+	sendJSON(w, 200, list)
+}
+
+func adminAddStudentCourse(w http.ResponseWriter, r *http.Request) {
+	var f struct {
+		StudentID         int `json:"student_id"`
+		SubjectID         int `json:"subject_id"`
+		AcademicSessionID int `json:"academic_session_id"`
+		TeacherID         int `json:"teacher_id"`
+	}
+	if readJSON(r, &f) != nil || f.StudentID <= 0 || f.SubjectID <= 0 {
+		sendError(w, 400, "student_id and subject_id are required")
+		return
+	}
+	if f.AcademicSessionID <= 0 {
+		f.AcademicSessionID = activeSessionID()
+	}
+
+	var classID, sectionID int
+	if err := db.QueryRow(`SELECT class_id, section_id FROM student_class_assignments
+		WHERE student_id = ? AND academic_session_id = ?`, f.StudentID, f.AcademicSessionID).
+		Scan(&classID, &sectionID); err != nil {
+		sendError(w, 404, "Student is not assigned to a class/section in this academic session")
+		return
+	}
+	var exists int
+	if db.QueryRow("SELECT 1 FROM subjects WHERE id = ?", f.SubjectID).Scan(&exists) != nil {
+		sendError(w, 404, "Course / subject not found")
+		return
+	}
+	var teacherParam any = nil
+	if f.TeacherID > 0 {
+		if db.QueryRow("SELECT 1 FROM teachers WHERE id = ?", f.TeacherID).Scan(&exists) != nil {
+			sendError(w, 404, "Teacher not found")
+			return
+		}
+		teacherParam = f.TeacherID
+	}
+
+	res, err := db.Exec(`INSERT INTO student_subject_assignments (student_id, subject_id, class_id, section_id, academic_session_id, teacher_id)
+		VALUES (?, ?, ?, ?, ?, ?)
+		ON CONFLICT (student_id, subject_id, academic_session_id) DO UPDATE SET
+		class_id = excluded.class_id, section_id = excluded.section_id, teacher_id = COALESCE(excluded.teacher_id, student_subject_assignments.teacher_id)`,
+		f.StudentID, f.SubjectID, classID, sectionID, f.AcademicSessionID, teacherParam)
+	if err != nil {
+		sendError(w, 500, "Failed to enroll student in course")
+		return
+	}
+	id, _ := res.LastInsertId()
+	if id == 0 {
+		db.QueryRow("SELECT id FROM student_subject_assignments WHERE student_id = ? AND subject_id = ? AND academic_session_id = ?",
+			f.StudentID, f.SubjectID, f.AcademicSessionID).Scan(&id)
+	}
+	sendJSON(w, 201, map[string]any{"id": id, "ok": true})
+}
+
+func adminDeleteStudentCourse(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.Atoi(r.PathValue("id"))
+	if err != nil || id <= 0 {
+		sendError(w, 400, "Invalid enrollment ID")
+		return
+	}
+	res, _ := db.Exec("DELETE FROM student_subject_assignments WHERE id = ?", id)
+	if n, _ := res.RowsAffected(); n == 0 {
+		sendError(w, 404, "Course enrollment not found")
+		return
+	}
+	sendJSON(w, 200, map[string]bool{"ok": true})
+}
+
+func adminSetStudentCourses(w http.ResponseWriter, r *http.Request) {
+	s, err := findStudent(r.PathValue("roll"))
+	if err != nil {
+		sendError(w, 404, "Student not found")
+		return
+	}
+	var f struct {
+		AcademicSessionID int   `json:"academic_session_id"`
+		SubjectIDs        []int `json:"subject_ids"`
+	}
+	if readJSON(r, &f) != nil {
+		sendError(w, 400, "Invalid request")
+		return
+	}
+	if f.AcademicSessionID <= 0 {
+		f.AcademicSessionID = s.AcademicSessionID
+	}
+	var classID, sectionID int
+	if err := db.QueryRow(`SELECT class_id, section_id FROM student_class_assignments
+		WHERE student_id = ? AND academic_session_id = ?`, s.ID, f.AcademicSessionID).
+		Scan(&classID, &sectionID); err != nil {
+		sendError(w, 400, "Student is not assigned to a class and section in this session")
+		return
+	}
+	tx, err := db.Begin()
+	if err != nil {
+		sendError(w, 500, "Database error")
+		return
+	}
+	defer tx.Rollback()
+
+	tx.Exec("DELETE FROM student_subject_assignments WHERE student_id = ? AND academic_session_id = ?", s.ID, f.AcademicSessionID)
+	for _, subID := range f.SubjectIDs {
+		if subID > 0 {
+			tx.Exec(`INSERT OR IGNORE INTO student_subject_assignments (student_id, subject_id, class_id, section_id, academic_session_id)
+				VALUES (?, ?, ?, ?, ?)`, s.ID, subID, classID, sectionID, f.AcademicSessionID)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		sendError(w, 500, "Database error")
+		return
+	}
+	sendJSON(w, 200, map[string]any{"ok": true, "enrolled_count": len(f.SubjectIDs)})
+}
 
 type AttendanceRecordDTO struct {
 	ID                  int    `json:"id"`
@@ -1418,29 +1658,37 @@ func adminSaveAttendance(w http.ResponseWriter, r *http.Request) {
 		var existingID, existingSessionID int
 		var existingStatus, existingMethod string
 		_ = tx.QueryRow(`SELECT id, status, verification_method, COALESCE(attendance_session_id, 0) FROM attendance
-			WHERE student_id = ? AND attendance_date = ? AND academic_session_id = ? AND COALESCE(subject_id, 0) = ?`,
+			WHERE student_id = ? AND attendance_date = ? AND academic_session_id = ? AND COALESCE(subject_id, 0) = ?
+			ORDER BY id DESC LIMIT 1`,
 			rec.StudentID, f.AttendanceDate, f.AcademicSessionID, f.SubjectID).Scan(&existingID, &existingStatus, &existingMethod, &existingSessionID)
 
-		_, err := tx.Exec(`INSERT INTO attendance
-			(student_id, class_id, section_id, teacher_id, subject_id, academic_session_id, attendance_date, status, verification_method, verified_at, remarks, taken_by_admin, created_at, updated_at)
-			VALUES (?, ?, ?, NULL, ?, ?, ?, ?, 'MANUAL_ADMIN', datetime('now'), ?, 1, datetime('now'), datetime('now'))
-			ON CONFLICT (student_id, attendance_date, academic_session_id, COALESCE(subject_id, 0))
-			DO UPDATE SET status = excluded.status, verification_method = 'MANUAL_ADMIN', remarks = excluded.remarks, class_id = excluded.class_id, section_id = excluded.section_id, taken_by_admin = 1, updated_at = datetime('now')`,
-			rec.StudentID, f.ClassID, f.SectionID, subParam, f.AcademicSessionID, f.AttendanceDate, rec.Status, strings.TrimSpace(rec.Remarks))
-		if err != nil {
-			sendError(w, 500, "Failed to save attendance")
-			return
-		}
-		if existingID > 0 && (existingStatus != rec.Status || existingMethod != "MANUAL_ADMIN") {
-			var sesArg any = nil
-			if existingSessionID > 0 {
-				sesArg = existingSessionID
+		if existingID > 0 {
+			if _, err := tx.Exec(`UPDATE attendance SET status = ?, verification_method = 'MANUAL_ADMIN', remarks = ?,
+				class_id = ?, section_id = ?, taken_by_admin = 1, verified_at = datetime('now'), updated_at = datetime('now')
+				WHERE id = ?`,
+				rec.Status, strings.TrimSpace(rec.Remarks), f.ClassID, f.SectionID, existingID); err != nil {
+				sendError(w, 500, "Failed to update attendance")
+				return
 			}
-			tx.Exec(`INSERT INTO attendance_edit_history (
-					attendance_id, student_id, attendance_session_id, teacher_id, edited_by_role, edited_by_label,
-					previous_status, new_status, previous_method, new_method, remarks
-				) VALUES (?, ?, ?, NULL, 'ADMIN', ?, ?, ?, ?, 'MANUAL_ADMIN', ?)`,
-				existingID, rec.StudentID, sesArg, getEnv("ADMIN_USERNAME", "admin"), existingStatus, rec.Status, existingMethod, strings.TrimSpace(rec.Remarks))
+			if existingStatus != rec.Status || existingMethod != "MANUAL_ADMIN" {
+				var sesArg any = nil
+				if existingSessionID > 0 {
+					sesArg = existingSessionID
+				}
+				tx.Exec(`INSERT INTO attendance_edit_history (
+						attendance_id, student_id, attendance_session_id, teacher_id, edited_by_role, edited_by_label,
+						previous_status, new_status, previous_method, new_method, remarks
+					) VALUES (?, ?, ?, NULL, 'ADMIN', ?, ?, ?, ?, 'MANUAL_ADMIN', ?)`,
+					existingID, rec.StudentID, sesArg, getEnv("ADMIN_USERNAME", "admin"), existingStatus, rec.Status, existingMethod, strings.TrimSpace(rec.Remarks))
+			}
+		} else {
+			if _, err := tx.Exec(`INSERT INTO attendance
+				(student_id, class_id, section_id, teacher_id, subject_id, academic_session_id, attendance_date, status, verification_method, verified_at, remarks, taken_by_admin, created_at, updated_at)
+				VALUES (?, ?, ?, NULL, ?, ?, ?, ?, 'MANUAL_ADMIN', datetime('now'), ?, 1, datetime('now'), datetime('now'))`,
+				rec.StudentID, f.ClassID, f.SectionID, subParam, f.AcademicSessionID, f.AttendanceDate, rec.Status, strings.TrimSpace(rec.Remarks)); err != nil {
+				sendError(w, 500, "Failed to save attendance")
+				return
+			}
 		}
 	}
 	insertAuditLogTx(tx, "ADMIN", 0, getEnv("ADMIN_USERNAME", "admin"), "ADMIN_ATTENDANCE_SAVED", "section", f.SectionID,
