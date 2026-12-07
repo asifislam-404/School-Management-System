@@ -2,6 +2,8 @@
 
 let stuData = null;
 let faceStatus = null;
+let studentCoursesList = [];
+let selectedCourseSessionId = null;
 let sessionsList = [];
 let regStream = null;
 let attStream = null;
@@ -28,24 +30,25 @@ Promise.all([
   api("/student/me"),
   api("/sessions").catch(() => []),
   api("/student/face/status").catch(() => null),
-  api("/student/attendance/active-session").catch(() => null),
+  api("/student/courses").catch(() => null),
 ])
-  .then(([data, sessions, fStatus, activeSes]) => {
+  .then(([data, sessions, fStatus, coursesRes]) => {
     stuData = data;
     sessionsList = sessions || [];
     faceStatus = fStatus;
+    studentCoursesList = (coursesRes && coursesRes.courses) || [];
     $("#studentShell").hidden = false;
     $("#sideStuName").textContent = data.student.name;
     $("#sideStuClass").textContent = `${data.student.class_name || ("Class " + data.student.class)} · ${data.student.section_name || ("Section " + two(data.student.section))}`;
     document.title = `${data.student.name} | Terasree Kali Narayan Institution`;
     renderShell();
-    renderDashActiveSession(activeSes);
+    renderCourseBars("#dashCourseList", studentCoursesList);
     openTab(location.hash.slice(1));
   })
   .catch(() => location.replace("login.html"));
 
 const TABS = {
-  dashboard: () => { stopAllStudentCameras(); renderFaceStatusCard(); refreshDashboardAttendance(); refreshDashActiveSession(); startStuSessionPolling(); },
+  dashboard: () => { stopAllStudentCameras(); renderFaceStatusCard(); refreshDashboardAttendance(); refreshStudentCourses(); startStuSessionPolling(); },
   "face-register": () => { stopAllStudentCameras(); stopStuSessionPolling(); refreshFaceStatusUI(); },
   "give-attendance": () => { stopAllStudentCameras(); loadActiveAttendanceSession(); startStuSessionPolling(); },
   attendance: () => { stopAllStudentCameras(); stopStuSessionPolling(); loadStudentAttendance("attSummaryBox", "attRecentTable"); },
@@ -84,6 +87,16 @@ function fmtRemTime(sec) {
   return `${two(Math.floor(s / 60))}:${two(s % 60)}`;
 }
 
+function fmtLocalClock(isoStr, fallback) {
+  if (isoStr) {
+    const d = new Date(isoStr);
+    if (!isNaN(d.getTime())) {
+      return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", hour12: true });
+    }
+  }
+  return fallback || "-";
+}
+
 let stuCountdownTimer = null;
 let stuSessionPollTimer = null;
 function stopStuCountdown() {
@@ -104,14 +117,23 @@ function startStuSessionPolling() {
     const dashTab = $("#tab-dashboard");
     const giveTab = $("#tab-give-attendance");
     if (dashTab && !dashTab.hidden) {
-      refreshDashActiveSession();
-    } else if (giveTab && !giveTab.hidden && !attStream) {
+      refreshStudentCourses();
+    } else if (giveTab && !giveTab.hidden) {
       loadActiveAttendanceSession();
     } else if ((!dashTab || dashTab.hidden) && (!giveTab || giveTab.hidden)) {
       stopStuSessionPolling();
     }
-  }, 5000);
+  }, 3000);
 }
+
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && stuData) {
+    const dashTab = $("#tab-dashboard");
+    const giveTab = $("#tab-give-attendance");
+    if (dashTab && !dashTab.hidden) refreshStudentCourses();
+    else if (giveTab && !giveTab.hidden) loadActiveAttendanceSession();
+  }
+});
 
 function consentBadge(st) {
   const s = String(st || "NONE").toLowerCase();
@@ -254,6 +276,15 @@ function renderShell() {
 
       <div id="dashAttSummary">${renderSummaryCards(attSum)}</div>
 
+      <section class="panel" id="dashCoursesPanel">
+        <div class="panel-top">
+          <h2>My Courses &amp; Individual Attendance</h2>
+          <button class="btn small light" type="button" id="dashRefreshCoursesBtn">Refresh</button>
+        </div>
+        <p class="tiny">Face attendance is activated separately by each course teacher. You can submit attendance only for an active course.</p>
+        <div class="course-bar-list" id="dashCourseList"></div>
+      </section>
+
       <section class="panel" id="dashFaceStatus"></section>
 
       <div class="pgrid">
@@ -341,9 +372,10 @@ function renderShell() {
     <section class="tab" id="tab-give-attendance" hidden>
       <section class="panel">
         <div class="panel-top">
-          <h2>Give Attendance</h2>
-          <button class="btn small light" type="button" id="checkSessionBtn">Check Active Session</button>
+          <h2>Give Course Face Attendance</h2>
+          <button class="btn small light" type="button" id="checkSessionBtn">Refresh Courses</button>
         </div>
+        <div id="giveAttCourseList" class="course-bar-list" style="margin-bottom:14px;"></div>
         <div id="activeSessionBanner"></div>
         <div id="faceScanArea" hidden>
           <div class="bio-cam-wrap">
@@ -595,6 +627,9 @@ function renderShell() {
   });
 
   // Give Attendance handlers
+  $("#dashRefreshCoursesBtn").addEventListener("click", refreshStudentCourses);
+  $("#dashCourseList").addEventListener("click", handleStudentCourseAction);
+  $("#giveAttCourseList").addEventListener("click", handleStudentCourseAction);
   $("#checkSessionBtn").addEventListener("click", loadActiveAttendanceSession);
   $("#stopAttCamBtn").addEventListener("click", () => {
     window.FaceBiometrics.stopCamera(attStream, $("#faceAttVideo"));
@@ -620,69 +655,144 @@ function renderShell() {
   });
 }
 
-async function refreshDashActiveSession() {
+async function refreshStudentCourses() {
   try {
-    const res = await api("/student/attendance/active-session");
-    renderDashActiveSession(res);
+    const res = await api("/student/courses");
+    studentCoursesList = (res && res.courses) || [];
+    if (res && typeof res.face_registered === "boolean" && faceStatus) {
+      faceStatus.registered = res.face_registered;
+      faceStatus.biometric_enabled = res.biometric_enabled;
+    }
+    renderCourseBars("#dashCourseList", studentCoursesList);
+    renderCourseBars("#giveAttCourseList", studentCoursesList);
+    renderDashActiveSessionFromCourses(res);
   } catch (_) {}
 }
 
-function renderDashActiveSession(res) {
+function renderDashActiveSessionFromCourses(res) {
   const box = $("#dashActiveSessionBanner");
-  if (!box || !res) return;
-  if (res.active && res.session && !res.already_submitted) {
-    const ses = res.session;
-    const rem = Number(ses.remaining_seconds || 0);
-    box.innerHTML = `
-      <div class="info-box" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
-        <div>
-          <div style="margin-bottom:4px;"><b>FACE ATTENDANCE ACTIVE</b> &middot; <span class="pill active">Status: ACTIVE</span></div>
-          <div>Class: <b>${esc(ses.class_name)}</b> &middot; Section: <b>${esc(ses.section_name)}</b> &middot; Subject: <b>${esc(ses.subject_name)}</b> &middot; Date: ${niceDate(ses.attendance_date)}</div>
-          <div style="margin-top:4px;"><span class="pill active mono" data-stu-cd="${rem}">Remaining Time: ${fmtRemTime(rem)}</span></div>
-        </div>
-        <button class="btn small" type="button" id="dashGiveAttNowBtn">Give Face Attendance</button>
-      </div>`;
-    const btn = $("#dashGiveAttNowBtn", box);
-    if (btn) btn.onclick = () => openTab("give-attendance");
-    startStuCountdown(rem, () => {
-      refreshDashActiveSession();
-      refreshDashboardAttendance();
-    });
-  } else if (res.active && res.already_submitted) {
-    stopStuCountdown();
-    box.innerHTML = `<div class="info-box"><b>Your Attendance: PRESENT</b> &middot; Today's face attendance is recorded.</div>`;
-  } else if (res.expired && res.session) {
-    stopStuCountdown();
-    const ses = res.session;
-    const isPresent = String(res.student_attendance_status || "").toLowerCase() === "present" || String(res.student_attendance_status || "").toLowerCase() === "late";
-    const cls = isPresent ? "info-box" : "warn";
-    const statusText = res.status_banner || (isPresent ? "Your Attendance: PRESENT" : "Your Attendance: ABSENT");
-    box.innerHTML = `
-      <div class="${cls}">
-        <b>Attendance Time Expired</b> &middot; <span class="pill expired">Status: EXPIRED</span><br>
-        <span>${esc(ses.class_name)} &middot; ${esc(ses.section_name)} &middot; ${esc(ses.subject_name)} (${niceDate(ses.attendance_date)})</span><br>
-        <b style="display:inline-block;margin-top:4px;">${esc(statusText)}</b>
-      </div>`;
+  if (!box) return;
+  const activeCourses = studentCoursesList.filter((c) => c.active && c.session && !c.already_submitted);
+  if (activeCourses.length) {
+    box.innerHTML = `<div class="info-box"><b>${activeCourses.length} Course Face Attendance Session(s) Active</b> &mdash; Select the active course above and click <b>Give Face Attendance</b>.</div>`;
   } else {
-    stopStuCountdown();
     box.innerHTML = "";
   }
 }
 
-function startStuCountdown(initialSec, onExpire) {
-  stopStuCountdown();
-  let rem = Math.max(0, Number(initialSec) || 0);
-  if (rem <= 0) return;
-  stuCountdownTimer = setInterval(() => {
-    rem--;
-    $$("[data-stu-cd]").forEach((el) => {
-      el.textContent = `Remaining Time: ${fmtRemTime(rem)}`;
+function renderCourseBars(containerSelector, courses) {
+  const box = $(containerSelector);
+  if (!box) return;
+  if (!courses || !courses.length) {
+    box.innerHTML = `<p class="muted">No courses assigned yet.</p>`;
+    stopStuCountdown();
+    return;
+  }
+
+  let minActiveRem = 0;
+  box.innerHTML = courses.map((c) => {
+    const isAct = c.active && c.session;
+    const isPaused = c.face_attendance_status === "PAUSED";
+    const isExp = c.expired && c.session;
+    const isClosed = c.closed && c.session;
+    const rem = Number(c.remaining_seconds || 0);
+    if (isAct && rem > 0 && (minActiveRem === 0 || rem < minActiveRem)) {
+      minActiveRem = rem;
+    }
+
+    const barCls = isAct ? "is-active" : isExp ? "is-expired" : "";
+    const statusLabel = isAct
+      ? `<span class="pill active">Status: FACE ATTENDANCE ACTIVE</span>`
+      : isPaused
+        ? `<span class="pill paused">Status: PAUSED</span>`
+        : isExp
+          ? `<span class="pill expired">Status: EXPIRED</span>`
+          : isClosed
+            ? `<span class="pill stopped">Status: Attendance Closed</span>`
+            : `<span class="pill stopped">Status: Attendance Not Active</span>`;
+
+    let subBadge = "";
+    if (c.already_submitted && c.student_attendance_status) {
+      const mText = c.verification_method === "FACE" ? "FACE" : (c.verification_method || "RECORDED");
+      subBadge = `<span class="pill present">Your Attendance: ${esc(c.student_attendance_status)} (${esc(mText)})</span>`;
+    } else if (isExp && c.student_attendance_status) {
+      subBadge = `<span class="pill ${esc(c.student_attendance_status.toLowerCase())}">Your Attendance: ${esc(c.student_attendance_status)}</span>`;
+    }
+
+    const sum = c.summary || {};
+    const sumText = sum.total_classes
+      ? `Attendance: ${sum.total_present}/${sum.total_classes} (${(sum.attendance_percentage || 0).toFixed(0)}%)`
+      : "No records yet";
+
+    let timeMeta = "";
+    if (c.session && (isAct || isPaused || isExp)) {
+      const stClock = fmtLocalClock(c.session.start_time_iso, c.session.start_time);
+      const exClock = fmtLocalClock(c.session.expires_at_iso, c.session.expires_at);
+      timeMeta = `<div class="course-bar-sub" style="margin-top:4px;margin-bottom:0;">Attendance Started: <b>${esc(stClock)}</b> &middot; Attendance Expires: <b>${esc(exClock)}</b></div>`;
+    }
+
+    let actionBtn = "";
+    if (isAct && !c.already_submitted && c.session) {
+      actionBtn = `<button type="button" class="btn small" data-give-course-ses="${c.session.id}" data-give-course-sub="${c.subject_id}">Give Face Attendance</button>`;
+    } else if (c.already_submitted) {
+      actionBtn = `<button type="button" class="btn small light" disabled>Attendance Submitted</button>`;
+    } else if (isExp) {
+      actionBtn = `<button type="button" class="btn small light" disabled>Face Attendance Expired</button>`;
+    } else if (isClosed) {
+      actionBtn = `<button type="button" class="btn small light" disabled>Face Attendance Closed</button>`;
+    } else {
+      actionBtn = `<button type="button" class="btn small light" disabled>Face Attendance Not Available</button>`;
+    }
+
+    return `
+      <div class="course-bar ${barCls}">
+        <div class="course-bar-info">
+          <div class="course-bar-title">Course: ${esc(c.subject_name)}${c.subject_code ? ` <small class="mono muted">(${esc(c.subject_code)})</small>` : ""}</div>
+          <div class="course-bar-sub">Teacher: <b>${esc(c.teacher_name || "Not Assigned")}</b> &middot; ${esc(c.class_name)} &middot; ${esc(c.section_name)} &middot; ${sumText}</div>
+          <div class="course-bar-status">
+            ${statusLabel}
+            ${isAct ? `<span class="pill active mono" data-stu-cd-id="${c.session.id}" data-stu-cd-sec="${rem}">Time Remaining: ${fmtRemTime(rem)}</span>` : ""}
+            ${subBadge}
+          </div>
+          ${timeMeta}
+        </div>
+        <div class="course-bar-act">${actionBtn}</div>
+      </div>`;
+  }).join("");
+
+  if (courses.some((c) => c.active && c.remaining_seconds > 0)) {
+    startStuCourseCountdowns(() => {
+      refreshStudentCourses();
+      refreshDashboardAttendance();
     });
-    if (rem <= 0) {
+  } else {
+    stopStuCountdown();
+  }
+}
+
+function startStuCourseCountdowns(onExpire) {
+  stopStuCountdown();
+  stuCountdownTimer = setInterval(() => {
+    let expiredAny = false;
+    $$("[data-stu-cd-sec]").forEach((el) => {
+      let sec = Math.max(0, Number(el.dataset.stuCdSec || 0) - 1);
+      el.dataset.stuCdSec = String(sec);
+      el.textContent = `Time Remaining: ${fmtRemTime(sec)}`;
+      if (sec <= 0) expiredAny = true;
+    });
+    if (expiredAny) {
       stopStuCountdown();
       if (onExpire) onExpire();
     }
   }, 1000);
+}
+
+async function handleStudentCourseAction(e) {
+  const btn = e.target.closest("[data-give-course-ses]");
+  if (!btn) return;
+  const sesId = +btn.dataset.giveCourseSes;
+  const subId = Number(btn.dataset.giveCourseSub || 0);
+  location.href = `/student/face-attendance?session_id=${sesId}${subId ? `&course_id=${subId}` : ""}`;
 }
 
 async function refreshFaceStatusUI() {
@@ -714,91 +824,109 @@ async function refreshFaceStatusUI() {
 
 let activeAttSession = null;
 
-async function loadActiveAttendanceSession() {
+async function startCourseFaceInterface(sessionId) {
   const banner = $("#activeSessionBanner");
   const scanArea = $("#faceScanArea");
   const msg = $("#faceAttMsg");
   if (!banner) return;
 
+  const course = studentCoursesList.find((c) => c.session && c.session.id === sessionId);
+  if (!course || !course.active || !course.session) {
+    scanArea.hidden = true;
+    banner.innerHTML = `<div class="warn">Selected course face attendance session is no longer active.</div>`;
+    return;
+  }
+  if (course.already_submitted) {
+    scanArea.hidden = true;
+    banner.innerHTML = `<div class="info-box"><b>Your Attendance: ${esc(course.student_attendance_status || "PRESENT")}</b> for <b>${esc(course.subject_name)}</b>.</div>`;
+    return;
+  }
+  if (faceStatus && !faceStatus.biometric_enabled) {
+    scanArea.hidden = true;
+    banner.innerHTML = `<div class="warn">Biometric face attendance is currently disabled by Admin. Please ask your teacher for manual attendance.</div>`;
+    return;
+  }
+  if (faceStatus && !faceStatus.registered) {
+    scanArea.hidden = true;
+    banner.innerHTML = `<div class="warn">You have not registered your face yet. <a href="#face-register" id="goRegLink">Register My Face</a> (optional) or ask your teacher for Manual Verification.</div>`;
+    const lnk = $("#goRegLink");
+    if (lnk) lnk.onclick = (e) => { e.preventDefault(); openTab("face-register"); };
+    return;
+  }
+
+  const ses = course.session;
+  activeAttSession = ses;
+  banner.innerHTML = `
+    <div class="info-box" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+      <div>
+        <b>SELECTED COURSE: ${esc(course.subject_name)}</b> &middot; <span class="pill active">ACTIVE</span><br>
+        Teacher: <b>${esc(course.teacher_name || ses.teacher_name)}</b> &middot; ${esc(ses.class_name)} &middot; ${esc(ses.section_name)} &middot; Date: ${niceDate(ses.attendance_date)}
+      </div>
+      <span class="pill active mono" data-stu-cd-sec="${ses.remaining_seconds || 0}">Remaining Time: ${fmtRemTime(ses.remaining_seconds || 0)}</span>
+    </div>`;
+
+  scanArea.hidden = false;
+  msg.textContent = "";
+  $("#scanFaceBtn").onclick = () => performFaceAttendanceScan(ses.id, course.subject_id);
+
+  // Open camera permission interface automatically when Give Face Attendance is clicked
+  if (!attStream && window.FaceBiometrics) {
+    try {
+      say(msg, "Requesting camera permission...", true);
+      attStream = await window.FaceBiometrics.startCamera($("#faceAttVideo"));
+      $("#stopAttCamBtn").hidden = false;
+      say(msg, "Camera ready. Click 'SCAN MY FACE' to verify and submit attendance for " + course.subject_name + ".", true);
+    } catch (err) {
+      say(msg, err.message, false);
+    }
+  }
+}
+
+async function loadActiveAttendanceSession() {
+  const banner = $("#activeSessionBanner");
+  const scanArea = $("#faceScanArea");
+  if (!banner) return;
+
   try {
-    const res = await api("/student/attendance/active-session");
-    activeAttSession = res.session || null;
+    const res = await api("/student/courses");
+    studentCoursesList = (res && res.courses) || [];
+    if (faceStatus) {
+      faceStatus.registered = res.face_registered;
+      faceStatus.biometric_enabled = res.biometric_enabled;
+    } else {
+      faceStatus = { registered: res.face_registered, biometric_enabled: res.biometric_enabled };
+    }
+    renderCourseBars("#giveAttCourseList", studentCoursesList);
 
     if (!res.biometric_enabled) {
       banner.innerHTML = `<div class="warn">Biometric face attendance is currently disabled by Admin. Please ask your teacher for manual attendance.</div>`;
       scanArea.hidden = true;
       return;
     }
-    if (!res.active) {
-      stopStuCountdown();
-      if (attStream && window.FaceBiometrics) {
-        window.FaceBiometrics.stopCamera(attStream, $("#faceAttVideo"));
-        attStream = null;
-        $("#stopAttCamBtn").hidden = true;
+
+    if (selectedCourseSessionId) {
+      const stillValid = studentCoursesList.find((c) => c.session && c.session.id === selectedCourseSessionId && c.active && !c.already_submitted);
+      if (stillValid) {
+        await startCourseFaceInterface(selectedCourseSessionId);
+        return;
       }
-      if (res.expired && res.session) {
-        const ses = res.session;
-        const isPresent = String(res.student_attendance_status || "").toLowerCase() === "present" || String(res.student_attendance_status || "").toLowerCase() === "late";
-        const boxCls = isPresent ? "info-box" : "warn";
-        const statusText = res.status_banner || (isPresent ? "Your Attendance: PRESENT" : "Your Attendance: ABSENT");
-        banner.innerHTML = `
-          <div class="${boxCls}">
-            <b>Attendance Time Expired</b> &middot; <span class="pill expired">Status: EXPIRED</span><br>
-            <span>${esc(ses.class_name)} &middot; ${esc(ses.section_name)} &middot; Subject: <b>${esc(ses.subject_name)}</b> &middot; Date: ${niceDate(ses.attendance_date)}</span><br>
-            <b style="display:inline-block;margin-top:6px;">${esc(statusText)}</b>
-          </div>`;
-      } else {
-        const boxCls = res.session_status === "PAUSED" ? "warn" : "info-box";
-        banner.innerHTML = `<div class="${boxCls}"><b>${esc(res.message || "No Active Attendance Session.")}</b></div>`;
-      }
-      scanArea.hidden = true;
-      return;
+      selectedCourseSessionId = null;
     }
 
-    const ses = res.session;
-    if (res.already_submitted) {
-      stopStuCountdown();
-      banner.innerHTML = `
-        <div class="info-box">
-          <b>Your Attendance: PRESENT</b> &middot; Attendance Submitted!<br>
-          ${esc(ses.class_name)} &middot; ${esc(ses.section_name)} &middot; ${esc(ses.subject_name)} (${niceDate(ses.attendance_date)})
-        </div>`;
-      scanArea.hidden = true;
-      return;
+    const firstActive = studentCoursesList.find((c) => c.active && c.session && !c.already_submitted);
+    if (firstActive) {
+      banner.innerHTML = `<div class="info-box">Click <b>Give Face Attendance</b> on an active course above to open camera verification for that specific course.</div>`;
+    } else {
+      banner.innerHTML = `<div class="info-box"><b>No active face attendance session right now.</b> When a course teacher activates face attendance, its <b>Give Face Attendance</b> button will become clickable above.</div>`;
     }
-
-    const rem = Number(ses.remaining_seconds || 0);
-    banner.innerHTML = `
-      <div class="info-box" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-        <div>
-          <b>FACE ATTENDANCE ACTIVE</b> &middot; <span class="pill active">Status: ACTIVE</span><br>
-          ${esc(ses.class_name)} &middot; ${esc(ses.section_name)} &middot; Subject: <b>${esc(ses.subject_name)}</b> &middot; Teacher: ${esc(ses.teacher_name)} &middot; Date: ${niceDate(ses.attendance_date)}
-        </div>
-        <span class="pill active mono" data-stu-cd="${rem}">Remaining Time: ${fmtRemTime(rem)}</span>
-      </div>`;
-    startStuCountdown(rem, () => {
-      loadActiveAttendanceSession();
-      refreshDashboardAttendance();
-    });
-
-    if (!res.face_registered) {
-      banner.innerHTML += `<div class="warn">You have not registered your face yet. <a href="#face-register" id="goRegLink">Register My Face</a> (optional) or ask your teacher for Manual Verification.</div>`;
-      const lnk = $("#goRegLink");
-      if (lnk) lnk.onclick = (e) => { e.preventDefault(); openTab("face-register"); };
-      scanArea.hidden = true;
-      return;
-    }
-
-    scanArea.hidden = false;
-    msg.textContent = "";
-    $("#scanFaceBtn").onclick = () => performFaceAttendanceScan(ses.id);
+    scanArea.hidden = true;
   } catch (err) {
     if (err.status === 401) location.replace("login.html");
     else banner.innerHTML = `<div class="warn">${esc(err.message)}</div>`;
   }
 }
 
-async function performFaceAttendanceScan(sessionId) {
+async function performFaceAttendanceScan(sessionId, subjectId) {
   const msg = $("#faceAttMsg");
   const btn = $("#scanFaceBtn");
   btn.disabled = true;
@@ -818,6 +946,7 @@ async function performFaceAttendanceScan(sessionId) {
       method: "POST",
       body: {
         attendance_session_id: sessionId,
+        subject_id: subjectId || 0,
         embedding,
         liveness_frames,
       },
@@ -825,9 +954,11 @@ async function performFaceAttendanceScan(sessionId) {
     window.FaceBiometrics.stopCamera(attStream, $("#faceAttVideo"));
     attStream = null;
     $("#stopAttCamBtn").hidden = true;
+    selectedCourseSessionId = null;
     say(msg, res.message || "Attendance Submitted Successfully!", true);
-    flash("Attendance Submitted Successfully!");
+    flash(res.message || "Attendance Submitted Successfully!");
     await Promise.all([
+      refreshStudentCourses(),
       loadActiveAttendanceSession(),
       loadStudentAttendance("attSummaryBox", "attRecentTable"),
       refreshDashboardAttendance(),

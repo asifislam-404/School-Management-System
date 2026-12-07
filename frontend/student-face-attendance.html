@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Face Attendance | Terasree Kali Narayan Institution</title>
+<link rel="icon" href="/images/logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Merriweather:wght@400;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/css/portal.css">
+</head>
+<body>
+
+<header class="pbar">
+  <div class="wrap">
+    <a class="pbrand" href="/student.html">
+      <img src="/images/logo.svg" alt="" width="40" height="40">
+      <span><b lang="bn">তেরশ্রী কালী নারায়ণ ইনস্টিটিউশন</b><small>Course Face Recognition Attendance</small></span>
+    </a>
+    <nav class="plinks">
+      <a href="/student.html">&laquo; Back to Student Dashboard</a>
+      <button class="btn small light" id="logoutBtn" type="button">Log out</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap pmain" id="faMain">
+  <section class="panel" id="faLoadingBox">
+    <p class="muted">Loading attendance session details...</p>
+  </section>
+
+  <section class="panel" id="faErrorBox" hidden></section>
+
+  <section class="panel" id="faSessionCard" hidden>
+    <div class="panel-top">
+      <div>
+        <h1 style="margin:0;font-size:1.35rem;color:var(--green);" id="faCourseHeading">Course Face Attendance</h1>
+        <small class="muted" id="faSessionSubheading"></small>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <span id="faStatusBadge"></span>
+        <span class="pill active mono" id="faCountdownBadge">Time Remaining: 00:00</span>
+      </div>
+    </div>
+
+    <div class="pgrid" style="margin-top:14px;">
+      <div>
+        <h3>Student &amp; Course Details</h3>
+        <table class="facts" id="faDetailsTable"></table>
+      </div>
+      <div>
+        <h3>Camera &amp; Face Verification</h3>
+        <div id="faStatusAlert"></div>
+
+        <div id="faSuccessBox" class="info-box" style="padding:16px;" hidden>
+          <div style="font-size:1.15rem;font-weight:700;margin-bottom:6px;">ATTENDANCE SUCCESSFUL</div>
+          <div><b>Status:</b> PRESENT</div>
+          <div><b>Course:</b> <span id="faSuccessCourse"></span></div>
+          <div><b>Teacher:</b> <span id="faSuccessTeacher"></span></div>
+          <div><b>Session:</b> <span class="mono" id="faSuccessSession"></span></div>
+          <div style="margin-top:12px;">
+            <a class="btn small" href="/student.html">Return to Student Dashboard</a>
+          </div>
+        </div>
+
+        <div id="faCameraArea" hidden>
+          <div class="bio-cam-wrap">
+            <video id="faVideo" autoplay muted playsinline></video>
+            <canvas id="faCanvas"></canvas>
+          </div>
+          <div class="bio-actions">
+            <button type="button" class="btn" id="startFaceRecBtn">Start Face Recognition</button>
+            <button type="button" class="btn small light" id="stopCamBtn" hidden>Stop Camera</button>
+            <a class="btn small outline" href="/student.html">Back to Dashboard</a>
+          </div>
+          <p class="msg" id="faVerifyMsg" role="status"></p>
+        </div>
+
+        <div class="info-box" style="margin-top:12px;">
+          <b>Note:</b> Attendance is saved strictly for this selected course and session only. Other courses remain unchanged. If face verification is unavailable, ask your teacher for manual attendance.
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script src="/js/common.js"></script>
+<script src="/js/face-biometrics.js"></script>
+<script src="/js/student-face-attendance.js"></script>
+</body>
+</html>

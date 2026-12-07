@@ -1562,3 +1562,539 @@ func TestFaceTimer1To20MinutesAndAutoAbsentFinalization(t *testing.T) {
 		}
 	}
 }
+
+func TestIndividualTeacherCourseFaceAttendance(t *testing.T) {
+	resetBiometricRateLimits()
+	h, cleanup := setupTestServer(t)
+	defer cleanup()
+
+	adminCookie := loginAsAdmin(t, h)
+
+	var sessions []AcademicSession
+	decodeJSON(t, doReq(t, h, "GET", "/api/admin/sessions", nil, adminCookie), &sessions)
+	sesID := sessions[0].ID
+
+	var classes []ClassDTO
+	decodeJSON(t, doReq(t, h, "GET", "/api/admin/classes", nil, adminCookie), &classes)
+	var class6 ClassDTO
+	for _, c := range classes {
+		if c.Code == 6 {
+			class6 = c
+		}
+	}
+	secA := class6.Sections[0]
+
+	// Create two distinct courses: Course A (Data Structures) & Course B (Database Management System)
+	rr := doReq(t, h, "POST", "/api/admin/subjects", map[string]any{
+		"name":      "Data Structures",
+		"code":      "CSE201",
+		"class_ids": []int{},
+	}, adminCookie)
+	if rr.Code != 201 {
+		t.Fatalf("create Course A failed: %d %s", rr.Code, rr.Body.String())
+	}
+	var courseA SubjectDTO
+	decodeJSON(t, rr, &courseA)
+
+	rr = doReq(t, h, "POST", "/api/admin/subjects", map[string]any{
+		"name":      "Database Management System",
+		"code":      "CSE202",
+		"class_ids": []int{},
+	}, adminCookie)
+	if rr.Code != 201 {
+		t.Fatalf("create Course B failed: %d %s", rr.Code, rr.Body.String())
+	}
+	var courseB SubjectDTO
+	decodeJSON(t, rr, &courseB)
+
+	// Create Teacher A (Course A) and Teacher B (Course B)
+	rr = doReq(t, h, "POST", "/api/admin/teachers", map[string]any{
+		"name":          "Mr. Rahman",
+		"designation":   "Senior Lecturer",
+		"subject":       "Data Structures",
+		"qualification": "M.Sc",
+		"password":      "rahmanPass1",
+	}, adminCookie)
+	if rr.Code != 201 {
+		t.Fatalf("create Teacher A failed: %d %s", rr.Code, rr.Body.String())
+	}
+	var teacherA AdminTeacherView
+	decodeJSON(t, rr, &teacherA)
+
+	rr = doReq(t, h, "POST", "/api/admin/teachers", map[string]any{
+		"name":          "Mr. Karim",
+		"designation":   "Senior Lecturer",
+		"subject":       "Database Management System",
+		"qualification": "M.Sc",
+		"password":      "karimPass1",
+	}, adminCookie)
+	if rr.Code != 201 {
+		t.Fatalf("create Teacher B failed: %d %s", rr.Code, rr.Body.String())
+	}
+	var teacherB AdminTeacherView
+	decodeJSON(t, rr, &teacherB)
+
+	// Assign Teacher A -> Course A, Teacher B -> Course B in Class 6 Section A (selective course enrollment)
+	if rr := doReq(t, h, "POST", "/api/admin/assignments", map[string]any{
+		"teacher_id": teacherA.ID, "class_id": class6.ID, "section_id": secA.ID,
+		"subject_id": courseA.ID, "academic_session_id": sesID, "enroll_students": false,
+	}, adminCookie); rr.Code != 201 {
+		t.Fatalf("assign Teacher A failed: %d %s", rr.Code, rr.Body.String())
+	}
+	if rr := doReq(t, h, "POST", "/api/admin/assignments", map[string]any{
+		"teacher_id": teacherB.ID, "class_id": class6.ID, "section_id": secA.ID,
+		"subject_id": courseB.ID, "academic_session_id": sesID, "enroll_students": false,
+	}, adminCookie); rr.Code != 201 {
+		t.Fatalf("assign Teacher B failed: %d %s", rr.Code, rr.Body.String())
+	}
+
+	// Admit 3 students in Class 6 Section A with explicit course enrollments:
+	// - Stu1: Course A AND Course B
+	// - Stu2: Course A ONLY
+	// - Stu3: Course B ONLY
+	admitWithCourses := func(name string, subs []int) Student {
+		r := doReq(t, h, "POST", "/api/students", map[string]any{
+			"name":                name,
+			"academic_session_id": sesID,
+			"class_id":            class6.ID,
+			"section_id":          secA.ID,
+			"subject_ids":         subs,
+		}, adminCookie)
+		if r.Code != 201 {
+			t.Fatalf("admit %s failed: %d %s", name, r.Code, r.Body.String())
+		}
+		var st Student
+		decodeJSON(t, r, &st)
+		return st
+	}
+	stu1 := admitWithCourses("Student Both", []int{courseA.ID, courseB.ID})
+	stu2 := admitWithCourses("Student CourseA Only", []int{courseA.ID})
+	stu3 := admitWithCourses("Student CourseB Only", []int{courseB.ID})
+
+	stu1Cookie := loginAsStudent(t, h, stu1.Roll, stu1.Roll)
+	stu2Cookie := loginAsStudent(t, h, stu2.Roll, stu2.Roll)
+	stu3Cookie := loginAsStudent(t, h, stu3.Roll, stu3.Roll)
+	teacherACookie := loginAsTeacher(t, h, teacherA.TeacherCode, "rahmanPass1")
+	teacherBCookie := loginAsTeacher(t, h, teacherB.TeacherCode, "karimPass1")
+
+	emb1 := sampleEmbedding(0.21)
+	emb2 := sampleEmbedding(0.41)
+	emb3 := sampleEmbedding(0.61)
+	for _, p := range []struct {
+		c *http.Cookie
+		e []float64
+	}{{stu1Cookie, emb1}, {stu2Cookie, emb2}, {stu3Cookie, emb3}} {
+		if r := doReq(t, h, "POST", "/api/student/face/register", map[string]any{
+			"embedding": p.e, "consent_accepted": true,
+		}, p.c); r.Code != 200 {
+			t.Fatalf("face register failed: %d %s", r.Code, r.Body.String())
+		}
+	}
+
+	// Teacher A cannot start session for Course B (unassigned course -> 403)
+	rr = doReq(t, h, "POST", "/api/teacher/attendance-sessions/start", map[string]any{
+		"academic_session_id": sesID, "class_id": class6.ID, "section_id": secA.ID,
+		"subject_id": courseB.ID, "attendance_date": "2026-12-20", "duration_minutes": 10,
+	}, teacherACookie)
+	if rr.Code != 403 {
+		t.Fatalf("expected 403 when Teacher A starts unassigned Course B, got %d %s", rr.Code, rr.Body.String())
+	}
+
+	// Scenario 1: Teacher A activates face attendance for Course A (10 minutes)
+	rr = doReq(t, h, "POST", "/api/teacher/attendance-sessions/start", map[string]any{
+		"academic_session_id": sesID, "class_id": class6.ID, "section_id": secA.ID,
+		"subject_id": courseA.ID, "attendance_date": "2026-12-20", "duration_minutes": 10,
+	}, teacherACookie)
+	if rr.Code != 201 {
+		t.Fatalf("Teacher A start Course A failed: %d %s", rr.Code, rr.Body.String())
+	}
+	var liveA struct {
+		Session  AttendanceSessionDTO       `json:"session"`
+		Students []LiveAttendanceStudentDTO `json:"students"`
+	}
+	decodeJSON(t, rr, &liveA)
+	if liveA.Session.SubjectID != courseA.ID || len(liveA.Students) != 2 {
+		t.Fatalf("expected Course A live session with 2 enrolled students (stu1 & stu2), got subject=%d students=%d", liveA.Session.SubjectID, len(liveA.Students))
+	}
+
+	// Teacher B cannot view or stop Teacher A's session even in the same class & section!
+	if rr := doReq(t, h, "GET", fmt.Sprintf("/api/teacher/attendance-sessions/%d/live", liveA.Session.ID), nil, teacherBCookie); rr.Code != 403 {
+		t.Fatalf("expected 403 when Teacher B views Teacher A's session, got %d", rr.Code)
+	}
+	if rr := doReq(t, h, "POST", fmt.Sprintf("/api/teacher/attendance-sessions/%d/stop", liveA.Session.ID), nil, teacherBCookie); rr.Code != 403 {
+		t.Fatalf("expected 403 when Teacher B stops Teacher A's session, got %d", rr.Code)
+	}
+
+	// Scenario 2: Stu1 (enrolled in Course A & B) sees Course A ACTIVE and Course B INACTIVE
+	type coursesResp struct {
+		Courses []StudentCourseDTO `json:"courses"`
+	}
+	var stu1Courses, stu2Courses, stu3Courses coursesResp
+	decodeJSON(t, doReq(t, h, "GET", "/api/student/courses", nil, stu1Cookie), &stu1Courses)
+	if len(stu1Courses.Courses) != 2 {
+		t.Fatalf("expected Stu1 to have 2 courses, got %d", len(stu1Courses.Courses))
+	}
+	var s1CourseA, s1CourseB *StudentCourseDTO
+	for i := range stu1Courses.Courses {
+		if stu1Courses.Courses[i].SubjectID == courseA.ID {
+			s1CourseA = &stu1Courses.Courses[i]
+		}
+		if stu1Courses.Courses[i].SubjectID == courseB.ID {
+			s1CourseB = &stu1Courses.Courses[i]
+		}
+	}
+	if s1CourseA == nil || !s1CourseA.Active || s1CourseA.TeacherName != "Mr. Rahman" || s1CourseA.RemainingSeconds <= 0 {
+		t.Fatalf("expected Stu1 Course A to be Active with Mr. Rahman, got %+v", s1CourseA)
+	}
+	if s1CourseB == nil || s1CourseB.Active || s1CourseB.FaceAttendanceStatus != "INACTIVE" || s1CourseB.TeacherName != "Mr. Karim" {
+		t.Fatalf("expected Stu1 Course B to be INACTIVE with Mr. Karim, got %+v", s1CourseB)
+	}
+
+	// Stu2 (Course A only) sees Course A active
+	decodeJSON(t, doReq(t, h, "GET", "/api/student/courses", nil, stu2Cookie), &stu2Courses)
+	if len(stu2Courses.Courses) != 1 || !stu2Courses.Courses[0].Active || stu2Courses.Courses[0].SubjectID != courseA.ID {
+		t.Fatalf("expected Stu2 to see only Course A active, got %+v", stu2Courses.Courses)
+	}
+
+	// Scenario 3: Stu3 (enrolled ONLY in Course B) cannot see Course A in /courses or /active-session, and gets 403 on face-verify
+	decodeJSON(t, doReq(t, h, "GET", "/api/student/courses", nil, stu3Cookie), &stu3Courses)
+	if len(stu3Courses.Courses) != 1 || stu3Courses.Courses[0].SubjectID != courseB.ID || stu3Courses.Courses[0].Active {
+		t.Fatalf("expected Stu3 to see only inactive Course B, got %+v", stu3Courses.Courses)
+	}
+	rr = doReq(t, h, "GET", "/api/student/attendance/active-session", nil, stu3Cookie)
+	if strings.Contains(rr.Body.String(), liveA.Session.SessionCode) {
+		t.Fatalf("Stu3 (Course B only) leaked Course A active session: %s", rr.Body.String())
+	}
+	rr = doReq(t, h, "POST", "/api/student/attendance/face-verify", map[string]any{
+		"attendance_session_id": liveA.Session.ID,
+		"embedding":             emb3,
+		"liveness_frames":       2,
+	}, stu3Cookie)
+	if rr.Code != 403 {
+		t.Fatalf("expected 403 when Course B-only student submits to Course A, got %d %s", rr.Code, rr.Body.String())
+	}
+
+	// Security: Spoofing subject_id on face-verify is rejected
+	rr = doReq(t, h, "POST", "/api/student/attendance/face-verify", map[string]any{
+		"attendance_session_id": liveA.Session.ID,
+		"subject_id":            courseB.ID,
+		"embedding":             emb1,
+		"liveness_frames":       2,
+	}, stu1Cookie)
+	if rr.Code != 403 {
+		t.Fatalf("expected 403 on subject_id mismatch, got %d %s", rr.Code, rr.Body.String())
+	}
+
+	// Scenario 4, 5, 6: Stu1 submits face attendance for Course A -> ONLY Course A is marked PRESENT; Course B remains unchanged!
+	rr = doReq(t, h, "POST", "/api/student/attendance/face-verify", map[string]any{
+		"attendance_session_id": liveA.Session.ID,
+		"subject_id":            courseA.ID,
+		"embedding":             emb1,
+		"liveness_frames":       2,
+	}, stu1Cookie)
+	if rr.Code != 200 {
+		t.Fatalf("Stu1 Course A face verify failed: %d %s", rr.Code, rr.Body.String())
+	}
+
+	var stu1Att struct {
+		Records []AttendanceRecordDTO `json:"records"`
+	}
+	decodeJSON(t, doReq(t, h, "GET", "/api/student/attendance", nil, stu1Cookie), &stu1Att)
+	if len(stu1Att.Records) != 1 || stu1Att.Records[0].SubjectID != courseA.ID || stu1Att.Records[0].Status != "Present" || stu1Att.Records[0].VerificationMethod != "FACE" {
+		t.Fatalf("expected ONLY Course A Present (FACE) record for Stu1, got %+v", stu1Att.Records)
+	}
+
+	// Scenario 8: Duplicate submission for Course A is rejected (409)
+	rr = doReq(t, h, "POST", "/api/student/attendance/face-verify", map[string]any{
+		"attendance_session_id": liveA.Session.ID,
+		"subject_id":            courseA.ID,
+		"embedding":             emb1,
+		"liveness_frames":       2,
+	}, stu1Cookie)
+	if rr.Code != 409 {
+		t.Fatalf("expected 409 on duplicate Course A submission, got %d %s", rr.Code, rr.Body.String())
+	}
+
+	// Scenario 7: Teacher B starts Course B on the same date & section -> runs independently!
+	rr = doReq(t, h, "POST", "/api/teacher/attendance-sessions/start", map[string]any{
+		"academic_session_id": sesID, "class_id": class6.ID, "section_id": secA.ID,
+		"subject_id": courseB.ID, "attendance_date": "2026-12-20", "duration_minutes": 15,
+	}, teacherBCookie)
+	if rr.Code != 201 {
+		t.Fatalf("Teacher B start Course B failed: %d %s", rr.Code, rr.Body.String())
+	}
+	var liveB struct {
+		Session  AttendanceSessionDTO       `json:"session"`
+		Students []LiveAttendanceStudentDTO `json:"students"`
+	}
+	decodeJSON(t, rr, &liveB)
+	if liveB.Session.SubjectID != courseB.ID || len(liveB.Students) != 2 {
+		t.Fatalf("expected Course B live session with 2 enrolled students (stu1 & stu3), got subject=%d students=%d", liveB.Session.SubjectID, len(liveB.Students))
+	}
+
+	// Stu1 can now submit Course B independently as well; Stu3 submits Course B; Teacher A session remains unaffected
+	if rr := doReq(t, h, "POST", "/api/student/attendance/face-verify", map[string]any{
+		"attendance_session_id": liveB.Session.ID, "subject_id": courseB.ID,
+		"embedding": emb3, "liveness_frames": 2,
+	}, stu3Cookie); rr.Code != 200 {
+		t.Fatalf("Stu3 Course B face verify failed: %d %s", rr.Code, rr.Body.String())
+	}
+
+	// Scenario 9: Expire Course A session -> Stu2 rejected (410); Course A finalizes ONLY Stu2 (not Stu3!), and Teacher B's Course B session stays ACTIVE!
+	db.Exec("UPDATE attendance_sessions SET expires_at = datetime('now', '-5 seconds') WHERE id = ?", liveA.Session.ID)
+	rr = doReq(t, h, "POST", "/api/student/attendance/face-verify", map[string]any{
+		"attendance_session_id": liveA.Session.ID, "subject_id": courseA.ID,
+		"embedding": emb2, "liveness_frames": 2,
+	}, stu2Cookie)
+	if rr.Code != 410 {
+		t.Fatalf("expected 410 for expired Course A session, got %d %s", rr.Code, rr.Body.String())
+	}
+
+	// Verify Course A finalized Stu2 Absent without touching Stu3 or Course B's active status
+	var stu2CourseAStatus string
+	db.QueryRow("SELECT status FROM attendance WHERE student_id = ? AND attendance_session_id = ?", stu2.ID, liveA.Session.ID).Scan(&stu2CourseAStatus)
+	if stu2CourseAStatus != "Absent" {
+		t.Fatalf("expected Stu2 auto-marked Absent for expired Course A, got %q", stu2CourseAStatus)
+	}
+	var stu3CourseACount int
+	db.QueryRow("SELECT COUNT(*) FROM attendance WHERE student_id = ? AND attendance_session_id = ?", stu3.ID, liveA.Session.ID).Scan(&stu3CourseACount)
+	if stu3CourseACount != 0 {
+		t.Fatalf("Stu3 (Course B only) must NEVER get an attendance record in Course A, got %d", stu3CourseACount)
+	}
+	var liveBCheck struct {
+		Session AttendanceSessionDTO `json:"session"`
+	}
+	decodeJSON(t, doReq(t, h, "GET", fmt.Sprintf("/api/teacher/attendance-sessions/%d/live", liveB.Session.ID), nil, teacherBCookie), &liveBCheck)
+	if liveBCheck.Session.Status != "ACTIVE" {
+		t.Fatalf("expected Teacher B's Course B session to remain ACTIVE after Course A expired, got %s", liveBCheck.Session.Status)
+	}
+
+	// Scenario 10: Manual attendance continues working independently per course
+	rr = doReq(t, h, "POST", "/api/teacher/attendance", map[string]any{
+		"academic_session_id": sesID, "class_id": class6.ID, "section_id": secA.ID,
+		"subject_id": courseA.ID, "attendance_date": "2026-12-21",
+		"records": []map[string]any{
+			{"student_id": stu1.ID, "status": "Present"},
+			{"student_id": stu2.ID, "status": "Present"},
+		},
+	}, teacherACookie)
+	if rr.Code != 200 {
+		t.Fatalf("Teacher A manual attendance for Course A failed: %d %s", rr.Code, rr.Body.String())
+	}
+	// Teacher A cannot manually include Stu3 (not enrolled in Course A)
+	rr = doReq(t, h, "POST", "/api/teacher/attendance", map[string]any{
+		"academic_session_id": sesID, "class_id": class6.ID, "section_id": secA.ID,
+		"subject_id": courseA.ID, "attendance_date": "2026-12-22",
+		"records": []map[string]any{
+			{"student_id": stu3.ID, "status": "Present"},
+		},
+	}, teacherACookie)
+	if rr.Code != 403 {
+		t.Fatalf("expected 403 for manual attendance on non-enrolled student in Course A, got %d %s", rr.Code, rr.Body.String())
+	}
+
+	// Teacher courses endpoint shows accurate per-course stats
+	var tACourses []TeacherCourseDTO
+	decodeJSON(t, doReq(t, h, "GET", "/api/teacher/courses", nil, teacherACookie), &tACourses)
+	if len(tACourses) != 1 || tACourses[0].SubjectID != courseA.ID || tACourses[0].EnrolledStudents != 2 {
+		t.Fatalf("unexpected teacher A courses payload: %+v", tACourses)
+	}
+}
+
+func TestStudentFaceAttendancePageAndRealTimeVisibility(t *testing.T) {
+	resetBiometricRateLimits()
+	h, cleanup := setupTestServer(t)
+	defer cleanup()
+
+	// 1. Separate /student/face-attendance page is served cleanly
+	rr := doReq(t, h, "GET", "/student/face-attendance", nil)
+	if rr.Code != 200 || !strings.Contains(rr.Body.String(), "Start Face Recognition") || !strings.Contains(rr.Body.String(), "ATTENDANCE SUCCESSFUL") {
+		t.Fatalf("expected 200 HTML for /student/face-attendance, got %d", rr.Code)
+	}
+
+	adminCookie := loginAsAdmin(t, h)
+	var sessions []AcademicSession
+	decodeJSON(t, doReq(t, h, "GET", "/api/admin/sessions", nil, adminCookie), &sessions)
+	sesID := sessions[0].ID
+
+	var classes []ClassDTO
+	decodeJSON(t, doReq(t, h, "GET", "/api/admin/classes", nil, adminCookie), &classes)
+	var class3, class6 ClassDTO
+	for _, c := range classes {
+		if c.Code == 3 {
+			class3 = c
+		}
+		if c.Code == 6 {
+			class6 = c
+		}
+	}
+	c3SecA := class3.Sections[0]
+	c6SecA := class6.Sections[0]
+
+	// Regression test for real-world bug: ICT is NOT in class_subjects for Class 3 by default,
+	// yet Admin assigns Teacher to (Class 3, Section A, ICT). Existing Class 3 Section A student 030101 MUST see it!
+	var subjects []SubjectDTO
+	decodeJSON(t, doReq(t, h, "GET", "/api/admin/subjects", nil, adminCookie), &subjects)
+	var ictID, mathID int
+	for _, s := range subjects {
+		if s.Name == "ICT" {
+			ictID = s.ID
+		}
+		if s.Name == "Mathematics" {
+			mathID = s.ID
+		}
+	}
+
+	rr = doReq(t, h, "POST", "/api/admin/teachers", map[string]any{
+		"name":          "Mr. Sohel Rana",
+		"designation":   "Assistant Teacher",
+		"subject":       "ICT",
+		"qualification": "B.Sc",
+		"password":      "sohelPass1",
+	}, adminCookie)
+	if rr.Code != 201 {
+		t.Fatalf("create ICT teacher failed: %d %s", rr.Code, rr.Body.String())
+	}
+	var tchICT AdminTeacherView
+	decodeJSON(t, rr, &tchICT)
+
+	if rr := doReq(t, h, "POST", "/api/admin/assignments", map[string]any{
+		"teacher_id":          tchICT.ID,
+		"class_id":            class3.ID,
+		"section_id":          c3SecA.ID,
+		"subject_id":          ictID,
+		"academic_session_id": sesID,
+	}, adminCookie); rr.Code != 201 {
+		t.Fatalf("assign ICT teacher to Class 3 Sec A failed: %d %s", rr.Code, rr.Body.String())
+	}
+
+	// Also assign same teacher to Class 3 Sec A Mathematics to test one teacher with 2 active courses
+	if rr := doReq(t, h, "POST", "/api/admin/assignments", map[string]any{
+		"teacher_id":          tchICT.ID,
+		"class_id":            class3.ID,
+		"section_id":          c3SecA.ID,
+		"subject_id":          mathID,
+		"academic_session_id": sesID,
+	}, adminCookie); rr.Code != 201 {
+		t.Fatalf("assign Math to same teacher failed: %d %s", rr.Code, rr.Body.String())
+	}
+
+	tchCookie := loginAsTeacher(t, h, tchICT.TeacherCode, "sohelPass1")
+	stu030101 := loginAsStudent(t, h, "030101", "030101")
+	stu060101 := loginAsStudent(t, h, "060101", "060101")
+
+	emb := sampleEmbedding(0.33)
+	if r := doReq(t, h, "POST", "/api/student/face/register", map[string]any{
+		"embedding": emb, "consent_accepted": true,
+	}, stu030101); r.Code != 200 {
+		t.Fatalf("register face 030101 failed: %d %s", r.Code, r.Body.String())
+	}
+
+	// Teacher starts BOTH ICT and Mathematics sessions
+	rr = doReq(t, h, "POST", "/api/teacher/attendance-sessions/start", map[string]any{
+		"academic_session_id": sesID, "class_id": class3.ID, "section_id": c3SecA.ID,
+		"subject_id": ictID, "attendance_date": "2026-12-25", "duration_minutes": 10,
+	}, tchCookie)
+	if rr.Code != 201 {
+		t.Fatalf("start ICT session failed: %d %s", rr.Code, rr.Body.String())
+	}
+	var ictLive struct {
+		Session AttendanceSessionDTO `json:"session"`
+	}
+	decodeJSON(t, rr, &ictLive)
+	if ictLive.Session.StartTimeISO == "" || ictLive.Session.ExpiresAtISO == "" {
+		t.Fatalf("expected ISO start/expiry timestamps on session DTO: %+v", ictLive.Session)
+	}
+
+	rr = doReq(t, h, "POST", "/api/teacher/attendance-sessions/start", map[string]any{
+		"academic_session_id": sesID, "class_id": class3.ID, "section_id": c3SecA.ID,
+		"subject_id": mathID, "attendance_date": "2026-12-25", "duration_minutes": 15,
+	}, tchCookie)
+	if rr.Code != 201 {
+		t.Fatalf("start Math session failed: %d %s", rr.Code, rr.Body.String())
+	}
+	var mathLive struct {
+		Session AttendanceSessionDTO `json:"session"`
+	}
+	decodeJSON(t, rr, &mathLive)
+
+	// Student 030101 immediately sees BOTH active courses (without logging out/in)
+	var stuCourses struct {
+		Courses []StudentCourseDTO `json:"courses"`
+	}
+	decodeJSON(t, doReq(t, h, "GET", "/api/student/courses", nil, stu030101), &stuCourses)
+	var foundICT, foundMath bool
+	for _, c := range stuCourses.Courses {
+		if c.SubjectID == ictID && c.Active && c.TeacherName == "Mr. Sohel Rana" && c.Session != nil && c.Session.ID == ictLive.Session.ID {
+			foundICT = true
+		}
+		if c.SubjectID == mathID && c.Active && c.TeacherName == "Mr. Sohel Rana" && c.Session != nil && c.Session.ID == mathLive.Session.ID {
+			foundMath = true
+		}
+	}
+	if !foundICT || !foundMath {
+		t.Fatalf("expected 030101 to see both ICT and Math active sessions, got %+v", stuCourses.Courses)
+	}
+
+	// /api/student/attendance/sessions/{id} returns full detail for enrolled student and 403 for non-enrolled student (060101)
+	if r := doReq(t, h, "GET", fmt.Sprintf("/api/student/attendance/sessions/%d", ictLive.Session.ID), nil); r.Code != 401 {
+		t.Fatalf("expected 401 for unauthenticated session detail, got %d", r.Code)
+	}
+	if r := doReq(t, h, "GET", fmt.Sprintf("/api/student/attendance/sessions/%d", ictLive.Session.ID), nil, stu060101); r.Code != 403 {
+		t.Fatalf("expected 403 when Class 6 student accesses Class 3 ICT session detail, got %d", r.Code)
+	}
+	rr = doReq(t, h, "GET", fmt.Sprintf("/api/student/attendance/sessions/%d", ictLive.Session.ID), nil, stu030101)
+	if rr.Code != 200 {
+		t.Fatalf("expected 200 session detail for enrolled student 030101, got %d %s", rr.Code, rr.Body.String())
+	}
+	var detail struct {
+		Student struct {
+			Name string `json:"name"`
+			Roll string `json:"roll"`
+		} `json:"student"`
+		Session AttendanceSessionDTO `json:"session"`
+		Active  bool                 `json:"active"`
+	}
+	decodeJSON(t, rr, &detail)
+	if !detail.Active || detail.Student.Roll != "030101" || detail.Session.SubjectName != "ICT" || detail.Session.RemainingSeconds <= 0 {
+		t.Fatalf("unexpected session detail payload: %+v", detail)
+	}
+
+	// Student submits ONLY for ICT -> ICT = Present, Math = still unsubmitted!
+	if r := doReq(t, h, "POST", "/api/student/attendance/face-verify", map[string]any{
+		"attendance_session_id": ictLive.Session.ID, "subject_id": ictID,
+		"embedding": emb, "liveness_frames": 2,
+	}, stu030101); r.Code != 200 {
+		t.Fatalf("ICT face verify failed: %d %s", r.Code, r.Body.String())
+	}
+	var attRecs struct {
+		Records []AttendanceRecordDTO `json:"records"`
+	}
+	decodeJSON(t, doReq(t, h, "GET", "/api/student/attendance", nil, stu030101), &attRecs)
+	if len(attRecs.Records) != 1 || attRecs.Records[0].SubjectID != ictID {
+		t.Fatalf("expected ONLY ICT attendance saved, got %+v", attRecs.Records)
+	}
+
+	// Teacher closes Math session -> Student immediately sees Math as CLOSED on both /courses and /sessions/{id}
+	if r := doReq(t, h, "POST", fmt.Sprintf("/api/teacher/attendance-sessions/%d/stop", mathLive.Session.ID), nil, tchCookie); r.Code != 200 {
+		t.Fatalf("stop Math session failed: %d %s", r.Code, r.Body.String())
+	}
+	decodeJSON(t, doReq(t, h, "GET", "/api/student/courses", nil, stu030101), &stuCourses)
+	for _, c := range stuCourses.Courses {
+		if c.SubjectID == mathID {
+			if c.Active || !c.Closed || c.FaceAttendanceStatus != "CLOSED" {
+				t.Fatalf("expected closed status for Math after teacher stopped it, got %+v", c)
+			}
+		}
+	}
+	var mathDetail struct {
+		Active bool `json:"active"`
+		Closed bool `json:"closed"`
+	}
+	decodeJSON(t, doReq(t, h, "GET", fmt.Sprintf("/api/student/attendance/sessions/%d", mathLive.Session.ID), nil, stu030101), &mathDetail)
+	if mathDetail.Active || !mathDetail.Closed {
+		t.Fatalf("expected Math detail closed=true active=false, got %+v", mathDetail)
+	}
+
+	_ = c6SecA
+}
