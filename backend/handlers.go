@@ -290,11 +290,15 @@ func getStudent(w http.ResponseWriter, r *http.Request) {
 }
 
 func addStudent(w http.ResponseWriter, r *http.Request) {
-	var s Student
-	if readJSON(r, &s) != nil {
+	var body struct {
+		Student
+		SubjectIDs []int `json:"subject_ids"`
+	}
+	if readJSON(r, &body) != nil {
 		sendError(w, 400, "Invalid request")
 		return
 	}
+	s := body.Student
 	s.Name = strings.TrimSpace(s.Name)
 	if s.Name == "" {
 		sendError(w, 400, "Name is required")
@@ -360,6 +364,20 @@ func addStudent(w http.ResponseWriter, r *http.Request) {
 		s.ID, s.ClassID, s.SectionID, s.AcademicSessionID, s.ClassRoll); err != nil {
 		sendError(w, 409, "Roll is already assigned in this section and academic session")
 		return
+	}
+
+	if len(body.SubjectIDs) > 0 {
+		for _, subID := range body.SubjectIDs {
+			if subID > 0 {
+				tx.Exec(`INSERT OR IGNORE INTO student_subject_assignments (student_id, subject_id, class_id, section_id, academic_session_id)
+					VALUES (?, ?, ?, ?, ?)`, s.ID, subID, s.ClassID, s.SectionID, s.AcademicSessionID)
+			}
+		}
+	} else {
+		tx.Exec(`INSERT OR IGNORE INTO student_subject_assignments (student_id, subject_id, class_id, section_id, academic_session_id)
+			SELECT ?, cs.subject_id, ?, ?, ?
+			FROM class_subjects cs WHERE cs.class_id = ?`,
+			s.ID, s.ClassID, s.SectionID, s.AcademicSessionID, s.ClassID)
 	}
 
 	insertAuditLogTx(tx, "ADMIN", 0, getEnv("ADMIN_USERNAME", "admin"), "STUDENT_ADMITTED", "student", s.ID,
