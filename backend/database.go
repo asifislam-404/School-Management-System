@@ -183,8 +183,10 @@ func upgradeDatabase(conn *sql.DB) {
 			}
 		}
 	}
+	conn.Exec("DROP INDEX IF EXISTS idx_attendance_unique")
 	conn.Exec("CREATE INDEX IF NOT EXISTS idx_attendance_session_id ON attendance(attendance_session_id)")
 	conn.Exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_attendance_session_student ON attendance(attendance_session_id, student_id) WHERE attendance_session_id IS NOT NULL")
+	conn.Exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_attendance_manual_unique ON attendance(student_id, attendance_date, academic_session_id, COALESCE(subject_id, 0), COALESCE(teacher_id, 0)) WHERE attendance_session_id IS NULL")
 
 	// Upgrade attendance_sessions table with duration_minutes and finalization tracking.
 	attSesCols := []struct {
@@ -346,6 +348,31 @@ func seedAcademicDefaults(conn *sql.DB) {
 			}
 		}
 	}
+
+	// 5b. Enroll students into default class_subjects AND any existing teacher_subject_assignments
+	// for their class/section ONLY if they have no course enrollments yet for that session.
+	tx.Exec(`INSERT OR IGNORE INTO student_subject_assignments (student_id, subject_id, class_id, section_id, academic_session_id)
+		SELECT sca.student_id, cs.subject_id, sca.class_id, sca.section_id, sca.academic_session_id
+		FROM student_class_assignments sca
+		JOIN class_subjects cs ON cs.class_id = sca.class_id
+		WHERE NOT EXISTS (
+			SELECT 1 FROM student_subject_assignments ssa
+			WHERE ssa.student_id = sca.student_id AND ssa.academic_session_id = sca.academic_session_id
+		)`)
+	tx.Exec(`INSERT OR IGNORE INTO student_subject_assignments (student_id, subject_id, class_id, section_id, academic_session_id)
+		SELECT sca.student_id, tsa.subject_id, sca.class_id, sca.section_id, sca.academic_session_id
+		FROM student_class_assignments sca
+		JOIN teacher_subject_assignments tsa
+		  ON tsa.academic_session_id = sca.academic_session_id
+		 AND tsa.class_id = sca.class_id
+		 AND tsa.section_id = sca.section_id
+		WHERE NOT EXISTS (
+			SELECT 1 FROM student_subject_assignments ssa
+			WHERE ssa.student_id = sca.student_id AND ssa.subject_id = tsa.subject_id AND ssa.academic_session_id = sca.academic_session_id
+		)
+		AND (SELECT COUNT(*) FROM student_subject_assignments ssa2
+			 WHERE ssa2.academic_session_id = sca.academic_session_id AND ssa2.class_id = sca.class_id
+			   AND ssa2.section_id = sca.section_id AND ssa2.subject_id = tsa.subject_id) = 0`)
 
 	// 6. Ensure existing teachers have teacher_code and bcrypt password_hash
 	type tchRow struct {

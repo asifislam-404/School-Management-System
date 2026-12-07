@@ -79,6 +79,18 @@ CREATE TABLE IF NOT EXISTS student_class_assignments (
 	UNIQUE (academic_session_id, class_id, section_id, class_roll)
 );
 
+CREATE TABLE IF NOT EXISTS student_subject_assignments (
+	id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+	student_id          INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+	subject_id          INTEGER NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,
+	class_id            INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+	section_id          INTEGER NOT NULL REFERENCES sections(id) ON DELETE CASCADE,
+	academic_session_id INTEGER NOT NULL REFERENCES academic_sessions(id) ON DELETE CASCADE,
+	teacher_id          INTEGER REFERENCES teachers(id) ON DELETE SET NULL,
+	created_at          TEXT    NOT NULL DEFAULT (datetime('now')),
+	UNIQUE (student_id, subject_id, academic_session_id)
+);
+
 CREATE TABLE IF NOT EXISTS exams (
 	id    INTEGER PRIMARY KEY AUTOINCREMENT,
 	name  TEXT NOT NULL,
@@ -315,9 +327,12 @@ CREATE TABLE IF NOT EXISTS settings (
 CREATE INDEX IF NOT EXISTS idx_students_roll ON students(roll);
 CREATE INDEX IF NOT EXISTS idx_students_class_section ON students(class, section);
 CREATE INDEX IF NOT EXISTS idx_sca_session_class_section ON student_class_assignments(academic_session_id, class_id, section_id);
+CREATE INDEX IF NOT EXISTS idx_ssa_student_session ON student_subject_assignments(student_id, academic_session_id);
+CREATE INDEX IF NOT EXISTS idx_ssa_course_lookup ON student_subject_assignments(academic_session_id, class_id, section_id, subject_id);
 CREATE INDEX IF NOT EXISTS idx_tca_teacher_session ON teacher_class_assignments(teacher_id, academic_session_id);
 CREATE INDEX IF NOT EXISTS idx_tsa_teacher_session ON teacher_subject_assignments(teacher_id, academic_session_id);
-CREATE UNIQUE INDEX IF NOT EXISTS idx_attendance_unique ON attendance(student_id, attendance_date, academic_session_id, COALESCE(subject_id, 0));
+CREATE UNIQUE INDEX IF NOT EXISTS idx_attendance_session_student ON attendance(attendance_session_id, student_id) WHERE attendance_session_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_attendance_manual_unique ON attendance(student_id, attendance_date, academic_session_id, COALESCE(subject_id, 0), COALESCE(teacher_id, 0)) WHERE attendance_session_id IS NULL;
 CREATE INDEX IF NOT EXISTS idx_attendance_section_date ON attendance(academic_session_id, class_id, section_id, attendance_date);
 CREATE INDEX IF NOT EXISTS idx_attendance_student ON attendance(student_id, academic_session_id, attendance_date);
 CREATE INDEX IF NOT EXISTS idx_att_sessions_lookup ON attendance_sessions(academic_session_id, class_id, section_id, status);
