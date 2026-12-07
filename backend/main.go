@@ -5,6 +5,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"path/filepath"
 	"strconv"
 	"time"
 )
@@ -38,6 +39,7 @@ func newRouter(frontendDir string) http.Handler {
 	mux.HandleFunc("GET /api/student/me", studentMe)
 	mux.HandleFunc("POST /api/student/password", changeStudentPassword)
 	mux.HandleFunc("GET /api/student/attendance", studentAttendance)
+	mux.HandleFunc("GET /api/student/courses", studentCourses)
 	mux.HandleFunc("GET /api/student/results", studentResults)
 	mux.HandleFunc("GET /api/student/face/status", studentFaceStatus)
 	mux.HandleFunc("POST /api/student/face/register", studentFaceRegister)
@@ -46,6 +48,7 @@ func newRouter(frontendDir string) http.Handler {
 	mux.HandleFunc("POST /api/student/face/withdraw-consent", studentFaceWithdrawConsent)
 	mux.HandleFunc("POST /api/student/face/deletion-request", studentFaceDeletionRequest)
 	mux.HandleFunc("GET /api/student/attendance/active-session", studentActiveAttendanceSession)
+	mux.HandleFunc("GET /api/student/attendance/sessions/{id}", studentAttendanceSessionDetail)
 	mux.HandleFunc("POST /api/student/attendance/face-verify", studentSubmitFaceAttendance)
 
 	// teacher portal (each teacher accesses only assigned classes, sections and subjects)
@@ -54,6 +57,7 @@ func newRouter(frontendDir string) http.Handler {
 	mux.HandleFunc("GET /api/teacher/me", teacherOnly(teacherMe))
 	mux.HandleFunc("POST /api/teacher/password", teacherOnly(changeTeacherPassword))
 	mux.HandleFunc("GET /api/teacher/assignments", teacherOnly(teacherListAssignments))
+	mux.HandleFunc("GET /api/teacher/courses", teacherOnly(teacherListCourses))
 	mux.HandleFunc("GET /api/teacher/students", teacherOnly(teacherListStudents))
 	mux.HandleFunc("GET /api/teacher/attendance", teacherOnly(teacherGetAttendance))
 	mux.HandleFunc("POST /api/teacher/attendance", teacherOnly(teacherSubmitAttendance))
@@ -119,6 +123,10 @@ func newRouter(frontendDir string) http.Handler {
 	mux.HandleFunc("DELETE /api/admin/subjects/{id}", adminOnly(adminDeleteSubject))
 
 	mux.HandleFunc("POST /api/admin/student-assignments", adminOnly(adminAssignStudent))
+	mux.HandleFunc("GET /api/admin/student-courses", adminOnly(adminListStudentCourses))
+	mux.HandleFunc("POST /api/admin/student-courses", adminOnly(adminAddStudentCourse))
+	mux.HandleFunc("DELETE /api/admin/student-courses/{id}", adminOnly(adminDeleteStudentCourse))
+	mux.HandleFunc("PUT /api/admin/students/{roll}/courses", adminOnly(adminSetStudentCourses))
 	mux.HandleFunc("POST /api/admin/students/promote", adminOnly(adminPromoteStudents))
 	mux.HandleFunc("GET /api/admin/students/next-roll", adminOnly(adminNextStudentRoll))
 	mux.HandleFunc("POST /api/admin/students/{roll}/correct-roll", adminOnly(adminCorrectStudentRoll))
@@ -148,6 +156,9 @@ func newRouter(frontendDir string) http.Handler {
 	// unknown API routes get a JSON 404, everything else is the website
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) { sendError(w, 404, "Not found") })
 	if frontendDir != "" {
+		mux.HandleFunc("GET /student/face-attendance", func(w http.ResponseWriter, r *http.Request) {
+			http.ServeFile(w, r, filepath.Join(frontendDir, "student-face-attendance.html"))
+		})
 		mux.Handle("/", http.FileServer(http.Dir(frontendDir)))
 	}
 	return mux
