@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Teacher Portal | Terasree Kali Narayan Institution</title>
+<link rel="icon" href="images/logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Merriweather:wght@400;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/site.css">
+<link rel="stylesheet" href="css/portal.css">
+</head>
+<body>
+
+<header class="pbar">
+  <div class="wrap">
+    <a class="pbrand" href="index.html">
+      <img src="images/logo.svg" alt="" width="40" height="40">
+      <span><b lang="bn">তেরশ্রী কালী নারায়ণ ইনস্টিটিউশন</b><small>Teacher portal</small></span>
+    </a>
+    <nav class="plinks">
+      <span>Welcome, <b id="tHeaderName">Teacher</b> (<span class="mono" id="tHeaderCode">-</span>)</span>
+      <a href="index.html">Home page</a>
+      <button class="btn small light" id="logoutTop">Log out</button>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap portal-shell">
+  <aside class="pside">
+    <div class="pside-head">
+      <b id="sideTeacherName">Teacher</b>
+      <small id="sideTeacherRole">Loading...</small>
+    </div>
+    <button type="button" class="pside-toggle" id="sideToggle">Menu <span>&#9776;</span></button>
+    <nav class="pside-nav" id="teacherNav">
+      <a href="#dashboard" data-tab="dashboard">Dashboard</a>
+      <a href="#classes" data-tab="classes">My Classes</a>
+      <a href="#sections" data-tab="sections">My Sections</a>
+      <a href="#subjects" data-tab="subjects">My Subjects</a>
+      <a href="#face-attendance" data-tab="face-attendance">Face Attendance</a>
+      <a href="#attendance" data-tab="attendance">Attendance</a>
+      <a href="#attendance-reports" data-tab="attendance-reports">Attendance Reports</a>
+      <a href="#marks" data-tab="marks">Marks Entry</a>
+      <a href="#students" data-tab="students">Student List</a>
+      <a href="#profile" data-tab="profile">Profile</a>
+      <a href="#password" data-tab="password">Change Password</a>
+      <button type="button" class="nav-btn danger" id="logoutSide">Logout</button>
+    </nav>
+  </aside>
+
+  <main class="pcontent">
+
+    <!-- Dashboard -->
+    <section class="tab" id="tab-dashboard">
+      <section class="panel idcard" id="tSummaryCard"></section>
+      <div class="stat-grid" id="tStats"></div>
+      <div class="panel flush">
+        <h2 class="pad">My Assigned Classes, Sections &amp; Subjects</h2>
+        <div class="table-scroll">
+          <table class="list" id="tDashAssignTable">
+            <thead><tr><th>Session</th><th>Class</th><th>Section</th><th>Subject</th><th>Role</th><th>Quick Action</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- My Classes -->
+    <section class="tab" id="tab-classes" hidden>
+      <div class="panel flush">
+        <h2 class="pad">My Assigned Classes</h2>
+        <div class="table-scroll">
+          <table class="list" id="tClassesTable">
+            <thead><tr><th>Session</th><th>Class</th><th>Assigned Sections</th><th>Total Students</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- My Sections -->
+    <section class="tab" id="tab-sections" hidden>
+      <div class="panel flush">
+        <h2 class="pad">My Assigned Sections</h2>
+        <div class="table-scroll">
+          <table class="list" id="tSectionsTable">
+            <thead><tr><th>Session</th><th>Class</th><th>Section</th><th>Role</th><th>Students</th><th>Actions</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- My Subjects -->
+    <section class="tab" id="tab-subjects" hidden>
+      <div class="panel flush">
+        <h2 class="pad">My Assigned Subjects</h2>
+        <div class="table-scroll">
+          <table class="list" id="tSubjectsTable">
+            <thead><tr><th>Session</th><th>Class</th><th>Section</th><th>Subject</th><th>Actions</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Face Recognition Attendance -->
+    <section class="tab" id="tab-face-attendance" hidden>
+      <div class="filters panel">
+        <label>Academic Session
+          <select id="tfaSession"></select>
+        </label>
+        <label>Class
+          <select id="tfaClass"></select>
+        </label>
+        <label>Section
+          <select id="tfaSection"></select>
+        </label>
+        <label>Subject (optional)
+          <select id="tfaSubject"><option value="">Daily Section Attendance</option></select>
+        </label>
+        <label>Date
+          <input type="date" id="tfaDate">
+        </label>
+        <label>Duration (1–20 Minutes)
+          <select id="tfaDuration">
+            <option value="1">1 Minute</option>
+            <option value="2">2 Minutes</option>
+            <option value="3">3 Minutes</option>
+            <option value="4">4 Minutes</option>
+            <option value="5">5 Minutes</option>
+            <option value="6">6 Minutes</option>
+            <option value="7">7 Minutes</option>
+            <option value="8">8 Minutes</option>
+            <option value="9">9 Minutes</option>
+            <option value="10" selected>10 Minutes</option>
+            <option value="11">11 Minutes</option>
+            <option value="12">12 Minutes</option>
+            <option value="13">13 Minutes</option>
+            <option value="14">14 Minutes</option>
+            <option value="15">15 Minutes</option>
+            <option value="16">16 Minutes</option>
+            <option value="17">17 Minutes</option>
+            <option value="18">18 Minutes</option>
+            <option value="19">19 Minutes</option>
+            <option value="20">20 Minutes</option>
+          </select>
+        </label>
+        <button class="btn" type="button" id="tfaStartBtn">Start Face Attendance</button>
+        <button class="btn outline" type="button" id="tfaManualJumpBtn">Manual Attendance</button>
+      </div>
+
+      <div id="tfaLiveBox" hidden>
+        <section class="panel">
+          <div class="panel-top">
+            <div>
+              <h2 id="tfaTitle">Live Attendance Session</h2>
+              <small class="muted" id="tfaMeta"></small>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <span id="tfaStatusBadge"></span>
+              <span class="pill active mono" id="tfaCountdown">00:00</span>
+              <button class="btn small outline" type="button" id="tfaPauseBtn">Pause Attendance</button>
+              <button class="btn small" type="button" id="tfaResumeBtn" hidden>Resume Attendance</button>
+              <button class="btn small red" type="button" id="tfaStopBtn">Stop Attendance</button>
+              <button class="btn small light" type="button" id="tfaRefreshBtn">Refresh</button>
+            </div>
+          </div>
+          <div class="stat-grid" id="tfaStats" style="margin-top:12px;margin-bottom:0;"></div>
+        </section>
+
+        <div class="panel flush">
+          <div class="pad" style="padding-bottom:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+            <h2 style="margin:0;">Live Student Attendance</h2>
+            <div class="filter-pills" id="tfaFilterPills">
+              <button type="button" class="btn small light on" data-tfa-filter="ALL">All</button>
+              <button type="button" class="btn small light" data-tfa-filter="Present">Present</button>
+              <button type="button" class="btn small light" data-tfa-filter="Pending">Pending</button>
+              <button type="button" class="btn small light" data-tfa-filter="Absent">Absent</button>
+            </div>
+          </div>
+          <div class="table-scroll">
+            <table class="list" id="tfaLiveTable">
+              <thead><tr><th>Roll</th><th>Class Roll</th><th>Student Name</th><th>Face Profile</th><th>Status</th><th>Method</th><th>Verified At</th><th>Manual Verification</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel flush" style="margin-top:20px;">
+        <div class="pad" style="padding-bottom:10px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+          <h2 style="margin:0;">My Attendance Sessions</h2>
+          <button class="btn small light" type="button" id="tfaSessionsRefreshBtn">Refresh Sessions</button>
+        </div>
+        <div class="table-scroll">
+          <table class="list" id="tfaSessionsTable">
+            <thead><tr><th>Session Code</th><th>Date</th><th>Class</th><th>Section</th><th>Subject</th><th>Status</th><th>Present / Total</th><th></th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Attendance -->
+    <section class="tab" id="tab-attendance" hidden>
+      <div class="filters panel">
+        <label>Academic Session
+          <select id="taSession"></select>
+        </label>
+        <label>Class
+          <select id="taClass"></select>
+        </label>
+        <label>Section
+          <select id="taSection"></select>
+        </label>
+        <label>Subject (optional)
+          <select id="taSubject"><option value="">Daily Section Attendance</option></select>
+        </label>
+        <label>Date
+          <input type="date" id="taDate">
+        </label>
+        <button class="btn" type="button" id="taLoadBtn">Manual Attendance</button>
+        <button class="btn outline" type="button" id="taGoFaceBtn">Start Face Attendance</button>
+      </div>
+      <p class="tiny" style="margin:-6px 0 12px;">Manual attendance works independently without a timer, even when face attendance is closed or never started. Editing existing records updates verification method to MANUAL and logs edit history.</p>
+
+      <div id="taNotice"></div>
+
+      <form class="panel flush" id="taForm" hidden>
+        <div class="pad" style="padding-bottom:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+          <h2 id="taFormTitle" style="margin:0;">Section Attendance</h2>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn small light" type="button" id="taMarkAllPresent">Mark All Present</button>
+            <button class="btn small" type="submit" id="taSubmitBtn">Save Attendance</button>
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table class="list" id="taTable">
+            <thead><tr><th>Roll</th><th>Class Roll</th><th>Student Name</th><th>Method / Time</th><th>Attendance Status</th><th>Remarks</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </form>
+
+      <div class="panel flush" style="margin-top:20px;">
+        <div class="pad" style="padding-bottom:10px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+          <h2 style="margin:0;">Section Attendance History</h2>
+          <button class="btn small light" type="button" id="taHistoryBtn">Refresh History</button>
+        </div>
+        <div class="table-scroll">
+          <table class="list" id="taHistoryTable">
+            <thead><tr><th>Date</th><th>Class</th><th>Section</th><th>Roll</th><th>Student</th><th>Scope</th><th>Status</th><th>Method</th><th>Submitted</th><th>Remarks</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel flush" style="margin-top:20px;">
+        <div class="pad" style="padding-bottom:10px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+          <h2 style="margin:0;">Attendance Edit History</h2>
+          <button class="btn small light" type="button" id="taEditHistBtn">Refresh Edits</button>
+        </div>
+        <div class="table-scroll">
+          <table class="list" id="taEditHistoryTable">
+            <thead><tr><th>Edited At</th><th>Date</th><th>Roll</th><th>Student</th><th>Status Change</th><th>Method Change</th><th>Remarks</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Attendance Reports -->
+    <section class="tab" id="tab-attendance-reports" hidden>
+      <div class="filters panel">
+        <label>Academic Session
+          <select id="trSession"></select>
+        </label>
+        <label>Class
+          <select id="trClass"></select>
+        </label>
+        <label>Section
+          <select id="trSection"></select>
+        </label>
+        <label>Subject (optional)
+          <select id="trSubject"><option value="">All / Daily</option></select>
+        </label>
+        <label>From
+          <input type="date" id="trFrom">
+        </label>
+        <label>To
+          <input type="date" id="trTo">
+        </label>
+        <button class="btn" type="button" id="trLoadBtn">Generate Report</button>
+        <button class="btn outline" type="button" id="trExportBtn">Export CSV</button>
+      </div>
+      <div class="stat-grid" id="trStats"></div>
+      <div class="panel flush">
+        <h2 class="pad">Student-Wise Attendance Report</h2>
+        <div class="table-scroll">
+          <table class="list" id="trTable">
+            <thead><tr><th>Roll</th><th>Class Roll</th><th>Student Name</th><th>Total</th><th>Present</th><th>Absent</th><th>Late</th><th>Leave</th><th>Face</th><th>Manual</th><th>Attendance %</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Marks Entry -->
+    <section class="tab" id="tab-marks" hidden>
+      <div class="filters panel">
+        <label>Academic Session
+          <select id="tmSession"></select>
+        </label>
+        <label>Class
+          <select id="tmClass"></select>
+        </label>
+        <label>Section
+          <select id="tmSection"></select>
+        </label>
+        <label>Subject
+          <select id="tmSubject"></select>
+        </label>
+        <label>Examination Type
+          <select id="tmExamType">
+            <option value="">All Types</option>
+            <option>Class Test</option>
+            <option>Quiz</option>
+            <option>Assignment</option>
+            <option>Midterm Examination</option>
+            <option>Final Examination</option>
+          </select>
+        </label>
+        <label>Examination
+          <select id="tmExam"></select>
+        </label>
+        <button class="btn" type="button" id="tmLoadBtn">Load Sheet</button>
+      </div>
+
+      <form class="panel flush" id="tmForm" hidden>
+        <div class="pad" style="padding-bottom:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+          <div>
+            <h2 id="tmTitle" style="margin:0;">Marks Entry</h2>
+            <small class="muted" id="tmSubtitle"></small>
+          </div>
+          <button class="btn small" type="submit" id="tmSaveBtn">Save Marks</button>
+        </div>
+        <div class="table-scroll">
+          <table class="list" id="tmTable">
+            <thead><tr><th>Roll</th><th>Class Roll</th><th>Student Name</th><th>Obtained Marks</th><th>Percentage</th><th>Grade</th><th>Remarks</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </form>
+    </section>
+
+    <!-- Student List -->
+    <section class="tab" id="tab-students" hidden>
+      <div class="filters panel">
+        <label>Academic Session
+          <select id="tsSession"></select>
+        </label>
+        <label>Class
+          <select id="tsClass"></select>
+        </label>
+        <label>Section
+          <select id="tsSection"></select>
+        </label>
+        <button class="btn" type="button" id="tsLoadBtn">View Students</button>
+      </div>
+      <div class="panel flush">
+        <h2 class="pad">Section Students</h2>
+        <div class="table-scroll">
+          <table class="list" id="tsTable">
+            <thead><tr><th>Roll</th><th>Class Roll</th><th>Name</th><th>Father</th><th>Phone</th><th>Blood Group</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Profile -->
+    <section class="tab" id="tab-profile" hidden>
+      <div class="panel" id="tProfileBox"></div>
+    </section>
+
+    <!-- Change Password -->
+    <section class="tab" id="tab-password" hidden>
+      <section class="panel">
+        <h2>Change Password</h2>
+        <form class="form pw-form" id="tPwForm">
+          <label>Current password<input type="password" id="tPwOld" autocomplete="current-password" required></label>
+          <label>New password<input type="password" id="tPwNew" minlength="6" autocomplete="new-password" required></label>
+          <label>Confirm new password<input type="password" id="tPwNew2" minlength="6" autocomplete="new-password" required></label>
+          <div><button class="btn" type="submit">Update Password</button></div>
+        </form>
+        <p class="msg" id="tPwMsg" role="status"></p>
+      </section>
+    </section>
+
+  </main>
+</div>
+
+<script src="js/common.js"></script>
+<script src="js/teacher.js"></script>
+</body>
+</html>

@@ -12,9 +12,10 @@ import (
 
 // overview gives the numbers shown on the home page.
 func overview(w http.ResponseWriter, r *http.Request) {
-	var students, teachers int
+	var students, teachers, classes int
 	db.QueryRow("SELECT COUNT(*) FROM students").Scan(&students)
-	db.QueryRow("SELECT COUNT(*) FROM teachers").Scan(&teachers)
+	db.QueryRow("SELECT COUNT(*) FROM teachers WHERE is_active = 1").Scan(&teachers)
+	db.QueryRow("SELECT COUNT(*) FROM classes").Scan(&classes)
 
 	passed, total := 0, 0
 	exam := latestExamID()
@@ -32,7 +33,7 @@ func overview(w http.ResponseWriter, r *http.Request) {
 		passRate = round2(float64(passed) * 100 / float64(total))
 	}
 	sendJSON(w, 200, map[string]any{
-		"students": students, "teachers": teachers, "classes": 8, "pass_rate": passRate,
+		"students": students, "teachers": teachers, "classes": classes, "pass_rate": passRate,
 	})
 }
 
@@ -64,6 +65,7 @@ func visitors(w http.ResponseWriter, r *http.Request) {
 
 type Teacher struct {
 	ID            int    `json:"id"`
+	TeacherCode   string `json:"teacher_code,omitempty"`
 	Name          string `json:"name"`
 	Designation   string `json:"designation"`
 	Subject       string `json:"subject"`
@@ -72,7 +74,7 @@ type Teacher struct {
 }
 
 func listTeachers(w http.ResponseWriter, r *http.Request) {
-	rows, err := db.Query("SELECT id, name, designation, subject, qualification, email FROM teachers ORDER BY id")
+	rows, err := db.Query("SELECT id, COALESCE(teacher_code, ''), name, designation, subject, qualification, email FROM teachers WHERE is_active = 1 ORDER BY id")
 	if err != nil {
 		sendError(w, 500, "Database error")
 		return
@@ -81,7 +83,7 @@ func listTeachers(w http.ResponseWriter, r *http.Request) {
 	list := []Teacher{}
 	for rows.Next() {
 		var t Teacher
-		rows.Scan(&t.ID, &t.Name, &t.Designation, &t.Subject, &t.Qualification, &t.Email)
+		rows.Scan(&t.ID, &t.TeacherCode, &t.Name, &t.Designation, &t.Subject, &t.Qualification, &t.Email)
 		list = append(list, t)
 	}
 	sendJSON(w, 200, list)
@@ -152,42 +154,65 @@ func publicResult(w http.ResponseWriter, r *http.Request) {
 	}
 	results, _ := examResults(s.ID, s.Class)
 	sendJSON(w, 200, map[string]any{
-		"roll": s.Roll, "name": s.Name, "class": s.Class, "section": s.Section, "results": results,
+		"roll": s.Roll, "name": s.Name, "class": s.Class, "section": s.Section, "section_name": s.SectionName, "results": results,
 	})
 }
 
 // ===================== Student Management System (admin only) =====================
 
 type Student struct {
-	ID          int     `json:"id"`
-	Roll        string  `json:"roll"`
-	Name        string  `json:"name"`
-	Class       int     `json:"class"`
-	Section     int     `json:"section"`
-	ClassRoll   int     `json:"class_roll"`
-	Gender      string  `json:"gender"`
-	DateOfBirth string  `json:"date_of_birth"`
-	Religion    string  `json:"religion"`
-	FatherName  string  `json:"father_name"`
-	MotherName  string  `json:"mother_name"`
-	BloodGroup  string  `json:"blood_group"`
-	Phone       string  `json:"phone"`
-	Address     string  `json:"address"`
-	GPA         float64 `json:"gpa"`
-	Grade       string  `json:"grade"`
+	ID                int     `json:"id"`
+	Roll              string  `json:"roll"`
+	Name              string  `json:"name"`
+	Class             int     `json:"class"`
+	Section           int     `json:"section"`
+	ClassRoll         int     `json:"class_roll"`
+	ClassID           int     `json:"class_id"`
+	SectionID         int     `json:"section_id"`
+	AcademicSessionID int     `json:"academic_session_id"`
+	ClassName         string  `json:"class_name,omitempty"`
+	SectionName       string  `json:"section_name,omitempty"`
+	SessionName       string  `json:"session_name,omitempty"`
+	Gender            string  `json:"gender"`
+	DateOfBirth       string  `json:"date_of_birth"`
+	Religion          string  `json:"religion"`
+	FatherName        string  `json:"father_name"`
+	MotherName        string  `json:"mother_name"`
+	BloodGroup        string  `json:"blood_group"`
+	Phone             string  `json:"phone"`
+	Address           string  `json:"address"`
+	AdmissionDate     string  `json:"admission_date,omitempty"`
+	GPA               float64 `json:"gpa"`
+	Grade             string  `json:"grade"`
 }
 
-const studentColumns = "id, roll, name, class, section, class_roll, gender, date_of_birth, religion, father_name, mother_name, blood_group, phone, address"
+const studentColumns = `s.id, s.roll, s.name, s.class, s.section, s.class_roll,
+	COALESCE(s.class_id, 0), COALESCE(s.section_id, 0), COALESCE(s.academic_session_id, 0),
+	COALESCE(c.name, 'Class ' || s.class), COALESCE(sec.name, 'Section ' || s.section), COALESCE(ses.name, ''),
+	s.gender, s.date_of_birth, s.religion, s.father_name, s.mother_name, s.blood_group, s.phone, s.address,
+	COALESCE(sca.created_at, '')`
+
+const studentJoins = `LEFT JOIN classes c ON c.id = s.class_id
+	LEFT JOIN sections sec ON sec.id = s.section_id
+	LEFT JOIN academic_sessions ses ON ses.id = s.academic_session_id
+	LEFT JOIN student_class_assignments sca ON sca.student_id = s.id AND sca.academic_session_id = s.academic_session_id`
 
 func scanStudent(row interface{ Scan(...any) error }) (Student, error) {
 	var s Student
-	err := row.Scan(&s.ID, &s.Roll, &s.Name, &s.Class, &s.Section, &s.ClassRoll, &s.Gender, &s.DateOfBirth,
-		&s.Religion, &s.FatherName, &s.MotherName, &s.BloodGroup, &s.Phone, &s.Address)
+	err := row.Scan(&s.ID, &s.Roll, &s.Name, &s.Class, &s.Section, &s.ClassRoll,
+		&s.ClassID, &s.SectionID, &s.AcademicSessionID,
+		&s.ClassName, &s.SectionName, &s.SessionName,
+		&s.Gender, &s.DateOfBirth, &s.Religion, &s.FatherName, &s.MotherName, &s.BloodGroup, &s.Phone, &s.Address,
+		&s.AdmissionDate)
 	return s, err
 }
 
 func findStudent(roll string) (Student, error) {
-	return scanStudent(db.QueryRow("SELECT "+studentColumns+" FROM students WHERE roll = ?", roll))
+	return scanStudent(db.QueryRow("SELECT "+studentColumns+" FROM students s "+studentJoins+" WHERE s.roll = ? ORDER BY COALESCE(ses.is_active, 0) DESC, s.id DESC LIMIT 1", roll))
+}
+
+func findStudentByID(id int) (Student, error) {
+	return scanStudent(db.QueryRow("SELECT "+studentColumns+" FROM students s "+studentJoins+" WHERE s.id = ?", id))
 }
 
 // rollCode makes the roll number: class code + section code + roll, e.g. class 9, section 01, roll 3 = 090103
@@ -195,20 +220,38 @@ func rollCode(class, section, classRoll int) string {
 	return fmt.Sprintf("%02d%02d%02d", class, section, classRoll)
 }
 
+func activeSessionID() int {
+	var id int
+	db.QueryRow("SELECT id FROM academic_sessions WHERE is_active = 1 ORDER BY id DESC LIMIT 1").Scan(&id)
+	if id == 0 {
+		db.QueryRow("SELECT id FROM academic_sessions ORDER BY id DESC LIMIT 1").Scan(&id)
+	}
+	return id
+}
+
 func listStudents(w http.ResponseWriter, r *http.Request) {
 	where, args := []string{"1=1"}, []any{}
-	if c, err := strconv.Atoi(r.URL.Query().Get("class")); err == nil {
-		where, args = append(where, "class = ?"), append(args, c)
+	if c, err := strconv.Atoi(r.URL.Query().Get("class")); err == nil && c > 0 {
+		where, args = append(where, "s.class = ?"), append(args, c)
 	}
-	if s, err := strconv.Atoi(r.URL.Query().Get("section")); err == nil {
-		where, args = append(where, "section = ?"), append(args, s)
+	if cid, err := strconv.Atoi(r.URL.Query().Get("class_id")); err == nil && cid > 0 {
+		where, args = append(where, "s.class_id = ?"), append(args, cid)
+	}
+	if sec, err := strconv.Atoi(r.URL.Query().Get("section")); err == nil && sec > 0 {
+		where, args = append(where, "s.section = ?"), append(args, sec)
+	}
+	if sid, err := strconv.Atoi(r.URL.Query().Get("section_id")); err == nil && sid > 0 {
+		where, args = append(where, "s.section_id = ?"), append(args, sid)
+	}
+	if sesID, err := strconv.Atoi(r.URL.Query().Get("session_id")); err == nil && sesID > 0 {
+		where, args = append(where, "s.academic_session_id = ?"), append(args, sesID)
 	}
 	if q := strings.TrimSpace(r.URL.Query().Get("q")); q != "" {
-		where = append(where, "(name LIKE ? OR roll LIKE ? OR father_name LIKE ? OR mother_name LIKE ? OR blood_group = ?)")
+		where = append(where, "(s.name LIKE ? OR s.roll LIKE ? OR s.father_name LIKE ? OR s.mother_name LIKE ? OR s.blood_group = ?)")
 		like := "%" + q + "%"
 		args = append(args, like, like, like, like, strings.ToUpper(q))
 	}
-	rows, err := db.Query("SELECT "+studentColumns+" FROM students WHERE "+strings.Join(where, " AND ")+" ORDER BY roll", args...)
+	rows, err := db.Query("SELECT "+studentColumns+" FROM students s "+studentJoins+" WHERE "+strings.Join(where, " AND ")+" ORDER BY s.roll", args...)
 	if err != nil {
 		sendError(w, 500, "Database error")
 		return
@@ -246,46 +289,95 @@ func getStudent(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"student": s, "results": results, "subjects": subjectsFor(s.Class)})
 }
 
-func validStudent(s *Student) string {
-	s.Name = strings.TrimSpace(s.Name)
-	switch {
-	case s.Name == "":
-		return "Name is required"
-	case s.Class < 3 || s.Class > 10:
-		return "Class must be from 3 to 10"
-	case s.Section != 1 && s.Section != 2:
-		return "Section must be 01 or 02"
-	case s.ClassRoll < 1 || s.ClassRoll > 99:
-		return "Roll must be from 1 to 99"
-	}
-	if s.Gender == "" {
-		s.Gender = "Male"
-	}
-	s.Roll = rollCode(s.Class, s.Section, s.ClassRoll)
-	return ""
-}
-
 func addStudent(w http.ResponseWriter, r *http.Request) {
 	var s Student
 	if readJSON(r, &s) != nil {
 		sendError(w, 400, "Invalid request")
 		return
 	}
-	if msg := validStudent(&s); msg != "" {
-		sendError(w, 400, msg)
+	s.Name = strings.TrimSpace(s.Name)
+	if s.Name == "" {
+		sendError(w, 400, "Name is required")
 		return
 	}
-	_, err := db.Exec(`INSERT INTO students (roll, name, class, section, class_roll, gender, date_of_birth, religion,
-		father_name, mother_name, blood_group, phone, address) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		s.Roll, s.Name, s.Class, s.Section, s.ClassRoll, s.Gender, s.DateOfBirth, s.Religion,
-		s.FatherName, s.MotherName, s.BloodGroup, s.Phone, s.Address)
+	if s.Gender == "" {
+		s.Gender = "Male"
+	}
+
+	// Never trust roll or class_roll submitted by the frontend:
+	// recalculate and validate everything inside a serialized transaction.
+	s.Roll = ""
+	s.ClassRoll = 0
+
+	studentWriteMu.Lock()
+	defer studentWriteMu.Unlock()
+
+	tx, err := db.Begin()
 	if err != nil {
-		sendError(w, 409, "Roll "+s.Roll+" is already taken in this class and section")
+		sendError(w, 500, "Database error")
 		return
+	}
+	defer tx.Rollback()
+
+	rSesID, rClsID, rSecID, clsCode, secCode, _, _, errMsg := validateStudentPlacement(
+		tx, s.AcademicSessionID, s.ClassID, s.SectionID, s.Class, s.Section,
+	)
+	if errMsg != "" {
+		sendError(w, 400, errMsg)
+		return
+	}
+
+	nextClassRoll, err := computeNextClassRoll(tx, rSesID, rClsID, rSecID, clsCode, secCode)
+	if err != nil {
+		sendError(w, 409, err.Error())
+		return
+	}
+
+	s.AcademicSessionID = rSesID
+	s.ClassID = rClsID
+	s.SectionID = rSecID
+	s.Class = clsCode
+	s.Section = secCode
+	s.ClassRoll = nextClassRoll
+	s.Roll = rollCode(clsCode, secCode, nextClassRoll)
+
+	res, err := tx.Exec(`INSERT INTO students (roll, name, class, section, class_roll, class_id, section_id, academic_session_id,
+		gender, date_of_birth, religion, father_name, mother_name, blood_group, phone, address)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		s.Roll, s.Name, s.Class, s.Section, s.ClassRoll, s.ClassID, s.SectionID, s.AcademicSessionID,
+		s.Gender, s.DateOfBirth, s.Religion, s.FatherName, s.MotherName, s.BloodGroup, s.Phone, s.Address)
+	if err != nil {
+		sendError(w, 409, "Roll "+s.Roll+" is already taken in this class, section and academic session")
+		return
+	}
+	sid, _ := res.LastInsertId()
+	s.ID = int(sid)
+
+	if _, err := tx.Exec(`INSERT INTO student_class_assignments (student_id, class_id, section_id, academic_session_id, class_roll, is_current)
+		VALUES (?, ?, ?, ?, ?, 1)
+		ON CONFLICT (student_id, academic_session_id) DO UPDATE SET
+		class_id = excluded.class_id, section_id = excluded.section_id, class_roll = excluded.class_roll, is_current = 1, updated_at = datetime('now')`,
+		s.ID, s.ClassID, s.SectionID, s.AcademicSessionID, s.ClassRoll); err != nil {
+		sendError(w, 409, "Roll is already assigned in this section and academic session")
+		return
+	}
+
+	insertAuditLogTx(tx, "ADMIN", 0, getEnv("ADMIN_USERNAME", "admin"), "STUDENT_ADMITTED", "student", s.ID,
+		fmt.Sprintf("Admitted %s with generated roll %s (session=%d, class_id=%d, section_id=%d)", s.Name, s.Roll, s.AcademicSessionID, s.ClassID, s.SectionID))
+
+	if err := tx.Commit(); err != nil {
+		sendError(w, 500, "Database error")
+		return
+	}
+	created, err := findStudentByID(s.ID)
+	if err == nil {
+		s = created
 	}
 	sendJSON(w, 201, s)
 }
 
+// updateStudent edits only student profile fields. Existing roll numbers, class, section,
+// and academic session are never regenerated or changed by profile edits; use the transfer/assignment workflow for transfers.
 func updateStudent(w http.ResponseWriter, r *http.Request) {
 	old, err := findStudent(r.PathValue("roll"))
 	if err != nil {
@@ -297,29 +389,39 @@ func updateStudent(w http.ResponseWriter, r *http.Request) {
 		sendError(w, 400, "Invalid request")
 		return
 	}
-	if msg := validStudent(&s); msg != "" {
-		sendError(w, 400, msg)
+	s.Name = strings.TrimSpace(s.Name)
+	if s.Name == "" {
+		sendError(w, 400, "Name is required")
 		return
 	}
-	_, err = db.Exec(`UPDATE students SET roll=?, name=?, class=?, section=?, class_roll=?, gender=?, date_of_birth=?,
-		religion=?, father_name=?, mother_name=?, blood_group=?, phone=?, address=? WHERE id=?`,
-		s.Roll, s.Name, s.Class, s.Section, s.ClassRoll, s.Gender, s.DateOfBirth, s.Religion,
-		s.FatherName, s.MotherName, s.BloodGroup, s.Phone, s.Address, old.ID)
+	if s.Gender == "" {
+		s.Gender = old.Gender
+	}
+
+	tx, err := db.Begin()
 	if err != nil {
-		sendError(w, 409, "Roll "+s.Roll+" is already taken in this class and section")
+		sendError(w, 500, "Database error")
 		return
 	}
-	// if the class changed, keep only marks for subjects the new class has
-	if old.Class != s.Class {
-		keep := subjectsFor(s.Class)
-		marks := strings.TrimSuffix(strings.Repeat("?,", len(keep)), ",")
-		args := []any{old.ID}
-		for _, k := range keep {
-			args = append(args, k)
-		}
-		db.Exec("DELETE FROM marks WHERE student_id = ? AND subject NOT IN ("+marks+")", args...)
+	defer tx.Rollback()
+
+	_, err = tx.Exec(`UPDATE students SET name=?, gender=?, date_of_birth=?, religion=?, father_name=?, mother_name=?, blood_group=?, phone=?, address=? WHERE id=?`,
+		s.Name, s.Gender, s.DateOfBirth, s.Religion, s.FatherName, s.MotherName, s.BloodGroup, s.Phone, s.Address, old.ID)
+	if err != nil {
+		sendError(w, 500, "Failed to update student profile")
+		return
 	}
-	s.ID = old.ID
+
+	if err := tx.Commit(); err != nil {
+		sendError(w, 500, "Database error")
+		return
+	}
+	updated, err := findStudentByID(old.ID)
+	if err == nil {
+		s = updated
+	} else {
+		s = old
+	}
 	sendJSON(w, 200, s)
 }
 
@@ -387,19 +489,36 @@ func listExams(w http.ResponseWriter, r *http.Request) {
 func dashboard(w http.ResponseWriter, r *http.Request) {
 	exam := latestExamID()
 	type classInfo struct {
+		ID       int     `json:"id"`
 		Class    int     `json:"class"`
+		Name     string  `json:"name"`
 		Students int     `json:"students"`
+		Sections int     `json:"sections"`
 		AvgGPA   float64 `json:"avg_gpa"`
 		Passed   int     `json:"passed"`
 	}
+
+	cRows, err := db.Query(`SELECT c.id, c.code, c.name, (SELECT COUNT(*) FROM sections s WHERE s.class_id = c.id)
+		FROM classes c ORDER BY c.code`)
+	if err != nil {
+		sendError(w, 500, "Database error")
+		return
+	}
+	var classDefs []classInfo
+	for cRows.Next() {
+		var ci classInfo
+		cRows.Scan(&ci.ID, &ci.Class, &ci.Name, &ci.Sections)
+		classDefs = append(classDefs, ci)
+	}
+	cRows.Close()
+
 	classes := []classInfo{}
 	grades := map[string]int{}
 	total, passed := 0, 0
 	sumGPA := 0.0
-	for c := 3; c <= 10; c++ {
-		info := classInfo{Class: c}
+	for _, info := range classDefs {
 		sum := 0.0
-		for _, id := range studentIDs("WHERE class = ?", c) {
+		for _, id := range studentIDs("WHERE class = ?", info.Class) {
 			info.Students++
 			gpa, _ := studentGPA(id, exam)
 			sum += gpa
@@ -427,8 +546,10 @@ func dashboard(w http.ResponseWriter, r *http.Request) {
 	}
 	rows.Close()
 
-	var teachers, admissions, messages int
+	var teachers, activeTeachers, sections, admissions, messages int
 	db.QueryRow("SELECT COUNT(*) FROM teachers").Scan(&teachers)
+	db.QueryRow("SELECT COUNT(*) FROM teachers WHERE is_active = 1").Scan(&activeTeachers)
+	db.QueryRow("SELECT COUNT(*) FROM sections").Scan(&sections)
 	db.QueryRow("SELECT COUNT(*) FROM admissions").Scan(&admissions)
 	db.QueryRow("SELECT COUNT(*) FROM messages").Scan(&messages)
 
@@ -437,7 +558,9 @@ func dashboard(w http.ResponseWriter, r *http.Request) {
 		avg, rate = round2(sumGPA/float64(total)), round2(float64(passed)*100/float64(total))
 	}
 	sendJSON(w, 200, map[string]any{
-		"students": total, "teachers": teachers, "avg_gpa": avg, "pass_rate": rate,
+		"students": total, "teachers": teachers, "active_teachers": activeTeachers,
+		"class_count": len(classes), "section_count": sections,
+		"avg_gpa": avg, "pass_rate": rate,
 		"admissions": admissions, "messages": messages,
 		"classes": classes, "grades": grades, "blood_groups": blood,
 	})

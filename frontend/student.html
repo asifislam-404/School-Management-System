@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Student | Terasree Kali Narayan Institution</title>
+<title>Student Portal | Terasree Kali Narayan Institution</title>
 <link rel="icon" href="images/logo.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -26,11 +26,33 @@
   </div>
 </header>
 
-<main class="wrap pmain" id="me">
-  <p class="muted">Loading...</p>
-</main>
+<div class="wrap portal-shell" id="studentShell" hidden>
+  <aside class="pside">
+    <div class="pside-head">
+      <b id="sideStuName">Student</b>
+      <small id="sideStuClass">-</small>
+    </div>
+    <button type="button" class="pside-toggle" id="sideToggle">Menu <span>&#9776;</span></button>
+    <nav class="pside-nav" id="studentNav">
+      <a href="#dashboard" data-tab="dashboard">Student Dashboard</a>
+      <a href="#face-register" data-tab="face-register">Register My Face</a>
+      <a href="#give-attendance" data-tab="give-attendance">Give Attendance</a>
+      <a href="#attendance" data-tab="attendance">My Attendance</a>
+      <a href="#history" data-tab="history">Attendance History</a>
+      <a href="#results" data-tab="results">My Results</a>
+      <a href="#profile" data-tab="profile">Profile</a>
+      <a href="#password" data-tab="password">Change Password</a>
+      <button type="button" class="nav-btn danger" id="logoutSide">Logout</button>
+    </nav>
+  </aside>
+
+  <main class="pcontent" id="me">
+    <p class="muted">Loading...</p>
+  </main>
+</div>
 
 <script src="js/common.js"></script>
+<script src="js/face-biometrics.js"></script>
 <script src="js/student.js"></script>
 </body>
 </html>

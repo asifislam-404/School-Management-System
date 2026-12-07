@@ -155,8 +155,33 @@ func latestExamID() int {
 	return id
 }
 
-// subjectsFor returns the subjects a class studies (100 marks each).
+// subjectsFor returns the subjects a class studies (configured in class_subjects or default).
 func subjectsFor(class int) []string {
+	if db != nil {
+		rows, err := db.Query(`SELECT sub.name
+			FROM class_subjects cs
+			JOIN classes c ON c.id = cs.class_id
+			JOIN subjects sub ON sub.id = cs.subject_id
+			WHERE c.code = ?
+			ORDER BY sub.id`, class)
+		if err == nil {
+			defer rows.Close()
+			var list []string
+			for rows.Next() {
+				var name string
+				if rows.Scan(&name) == nil && name != "" {
+					list = append(list, name)
+				}
+			}
+			if len(list) > 0 {
+				return list
+			}
+		}
+	}
+	return defaultSubjectsFor(class)
+}
+
+func defaultSubjectsFor(class int) []string {
 	switch {
 	case class <= 5:
 		return []string{"Bangla", "English", "Mathematics", "Science", "Bangladesh & Global Studies", "Religion & Moral Education"}

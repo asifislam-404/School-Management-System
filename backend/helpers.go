@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"database/sql"
 	"encoding/json"
 	"math"
 	"net/http"
@@ -97,3 +98,23 @@ func gradeForGPA(gpa float64) string {
 }
 
 func round2(v float64) float64 { return math.Round(v*100) / 100 }
+
+// ---------- Audit Logging ----------
+
+func insertAuditLogTx(tx *sql.Tx, actorRole string, actorID int, actorLabel, action, entityType string, entityID int, details string) {
+	if tx == nil {
+		return
+	}
+	tx.Exec(`INSERT INTO audit_logs (actor_role, actor_id, actor_label, action, entity_type, entity_id, details)
+		VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		actorRole, actorID, actorLabel, action, entityType, entityID, details)
+}
+
+func insertAuditLog(actorRole string, actorID int, actorLabel, action, entityType string, entityID int, details string) {
+	if db == nil {
+		return
+	}
+	db.Exec(`INSERT INTO audit_logs (actor_role, actor_id, actor_label, action, entity_type, entity_id, details)
+		VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		actorRole, actorID, actorLabel, action, entityType, entityID, details)
+}

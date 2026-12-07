@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Office | Terasree Kali Narayan Institution</title>
+<title>Admin Office | Terasree Kali Narayan Institution</title>
 <link rel="icon" href="images/logo.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -17,7 +17,7 @@
   <div class="wrap">
     <a class="pbrand" href="index.html">
       <img src="images/logo.svg" alt="" width="40" height="40">
-      <span><b lang="bn">তেরশ্রী কালী নারায়ণ ইনস্টিটিউশন</b><small>School office</small></span>
+      <span><b lang="bn">তেরশ্রী কালী নারায়ণ ইনস্টিটিউশন</b><small>School office &amp; administration</small></span>
     </a>
     <nav class="plinks">
       <span>Logged in as <b id="who">admin</b></span>
@@ -27,114 +27,611 @@
   </div>
 </header>
 
-<div class="tabsbar">
-  <div class="wrap">
-    <a href="#summary" data-tab="summary">Summary</a>
-    <a href="#students" data-tab="students">Students</a>
-    <a href="#notices" data-tab="notices">Notices</a>
-    <a href="#messages" data-tab="messages">Messages <span class="badge" id="msgCount" hidden></span></a>
-  </div>
-</div>
-
-<main class="wrap pmain">
-
-  <!-- summary -->
-  <section class="tab" id="tab-summary">
-    <p class="lead-line" id="summaryLine">Loading...</p>
-    <div class="pgrid">
-      <div class="panel">
-        <h2>Average GPA by class</h2>
-        <p class="tiny" id="examName"></p>
-        <table class="bars" id="classBars"></table>
-      </div>
-      <div class="panel">
-        <h2>Grades</h2>
-        <p class="tiny">Number of students with each grade in the last exam</p>
-        <table class="bars" id="gradeBars"></table>
-      </div>
+<div class="wrap portal-shell">
+  <aside class="pside">
+    <div class="pside-head">
+      <b>Admin Panel</b>
+      <small id="activeSessionLabel">Session: Loading...</small>
     </div>
-    <div class="pgrid">
-      <div class="panel">
-        <h2>Classes</h2>
-        <table class="plain" id="classTable"></table>
-      </div>
-      <div class="panel">
-        <h2>Blood groups</h2>
-        <p class="tiny">Useful when someone needs blood in an emergency.</p>
-        <table class="plain" id="bloodTable"></table>
-      </div>
-    </div>
-  </section>
+    <button type="button" class="pside-toggle" id="sideToggle">Menu <span>&#9776;</span></button>
+    <nav class="pside-nav" id="adminNav">
+      <a href="#summary" data-tab="summary">Summary</a>
+      <a href="#students" data-tab="students">Students</a>
+      <a href="#teachers" data-tab="teachers">Teacher Management</a>
+      <a href="#classes" data-tab="classes">Class Management</a>
+      <a href="#sections" data-tab="sections">Section Management</a>
+      <a href="#subjects" data-tab="subjects">Subject Management</a>
+      <a href="#assignments" data-tab="assignments">Teacher Assignments</a>
+      <a href="#attendance" data-tab="attendance">Attendance Management</a>
+      <a href="#biometrics" data-tab="biometrics">Face Recognition</a>
+      <a href="#reports" data-tab="reports">Attendance Reports</a>
+      <a href="#examinations" data-tab="examinations">Examination Marks</a>
+      <a href="#sessions" data-tab="sessions">Academic Sessions</a>
+      <a href="#notices" data-tab="notices">Notices</a>
+      <a href="#messages" data-tab="messages">Messages <span class="badge" id="msgCount" hidden></span></a>
+    </nav>
+  </aside>
 
-  <!-- students -->
-  <section class="tab" id="tab-students" hidden>
-    <div class="filters panel">
-      <label>Class
-        <select id="fClass">
-          <option value="">All</option>
-          <option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option>
-        </select>
-      </label>
-      <label>Section
-        <select id="fSection"><option value="">Both</option><option value="1">01</option><option value="2">02</option></select>
-      </label>
-      <label class="grow">Search
-        <input id="fSearch" placeholder="Name, roll, father/mother's name or blood group">
-      </label>
-      <button class="btn" id="addBtn">+ New student</button>
-    </div>
-    <p class="tiny" id="count"></p>
-    <div class="panel flush">
-      <div class="table-scroll">
-        <table class="list" id="studentTable">
-          <thead><tr><th>Roll</th><th>Name</th><th>Class</th><th>Father</th><th>Mother</th><th>Blood</th><th>GPA</th><th></th></tr></thead>
-          <tbody></tbody>
-        </table>
-      </div>
-    </div>
-  </section>
+  <main class="pcontent">
 
-  <!-- notices -->
-  <section class="tab" id="tab-notices" hidden>
-    <div class="pgrid">
-      <form class="panel form" id="noticeForm">
-        <h2>New notice</h2>
-        <label>Title<input name="title" required></label>
-        <label>Type
-          <select name="category"><option>General</option><option>Exam</option><option>Admission</option><option>Event</option><option>Holiday</option></select>
+    <!-- summary -->
+    <section class="tab" id="tab-summary">
+      <p class="lead-line" id="summaryLine">Loading...</p>
+      <div class="pgrid">
+        <div class="panel">
+          <h2>Average GPA by class</h2>
+          <p class="tiny" id="examName"></p>
+          <table class="bars" id="classBars"></table>
+        </div>
+        <div class="panel">
+          <h2>Grades</h2>
+          <p class="tiny">Number of students with each grade in the last exam</p>
+          <table class="bars" id="gradeBars"></table>
+        </div>
+      </div>
+      <div class="pgrid">
+        <div class="panel">
+          <h2>Classes</h2>
+          <table class="plain" id="classTable"></table>
+        </div>
+        <div class="panel">
+          <h2>Blood groups</h2>
+          <p class="tiny">Useful when someone needs blood in an emergency.</p>
+          <table class="plain" id="bloodTable"></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- students -->
+    <section class="tab" id="tab-students" hidden>
+      <div class="filters panel">
+        <label>Session
+          <select id="fSession"></select>
         </label>
-        <label>Details<textarea name="body" rows="6" required></textarea></label>
-        <label class="check"><input type="checkbox" name="important"> Mark as important</label>
-        <button class="btn" type="submit">Publish</button>
-      </form>
-      <div class="panel">
-        <h2>Published notices</h2>
-        <div id="noticeList"></div>
+        <label>Class
+          <select id="fClass"><option value="">All</option></select>
+        </label>
+        <label>Section
+          <select id="fSection"><option value="">All</option></select>
+        </label>
+        <label class="grow">Search
+          <input id="fSearch" placeholder="Name, roll, father/mother's name or blood group">
+        </label>
+        <button class="btn outline" id="promoteBtn" type="button">Promote students</button>
+        <button class="btn" id="addBtn" type="button">+ New student</button>
       </div>
-    </div>
-  </section>
+      <p class="tiny" id="count"></p>
+      <div class="panel flush">
+        <div class="table-scroll">
+          <table class="list" id="studentTable">
+            <thead><tr><th>Roll</th><th>Name</th><th>Class / Section</th><th>Session</th><th>Father</th><th>Mother</th><th>Blood</th><th>GPA</th><th></th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
 
-  <!-- messages -->
-  <section class="tab" id="tab-messages" hidden>
-    <div class="panel flush">
-      <h2 class="pad">Admission enquiries</h2>
-      <div class="table-scroll">
-        <table class="list">
-          <thead><tr><th>Date</th><th>Student</th><th>Class</th><th>Guardian</th><th>Mobile</th><th>Note</th></tr></thead>
-          <tbody id="enquiries"></tbody>
-        </table>
+    <!-- teacher management -->
+    <section class="tab" id="tab-teachers" hidden>
+      <div class="panel">
+        <div class="panel-top">
+          <h2>Teacher Management</h2>
+          <button class="btn" id="addTeacherBtn" type="button">+ Create Teacher Account</button>
+        </div>
+        <p class="tiny">Create teacher accounts with auto-generated unique Teacher IDs and secure bcrypt-hashed passwords.</p>
       </div>
-    </div>
-    <div class="panel">
-      <h2>Messages from the contact form</h2>
-      <div id="letters"></div>
-    </div>
-  </section>
-</main>
+      <div class="panel flush">
+        <div class="table-scroll">
+          <table class="list" id="teacherTable">
+            <thead><tr><th>Teacher ID</th><th>Name</th><th>Designation</th><th>Primary Subject</th><th>Email / Phone</th><th>Assignments</th><th>Status</th><th></th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- class management -->
+    <section class="tab" id="tab-classes" hidden>
+      <div class="pgrid">
+        <form class="panel form" id="classForm">
+          <h2>Create Class</h2>
+          <label>Class Number (e.g. 6, 11) *
+            <input name="code" type="number" min="1" max="99" required>
+          </label>
+          <label>Class Name (optional, defaults to "Class N")
+            <input name="name" placeholder="Class 11">
+          </label>
+          <label>Initial Sections (comma-separated)
+            <input name="sections" value="Section A, Section B">
+          </label>
+          <button class="btn" type="submit">Create Class</button>
+        </form>
+        <div class="panel flush">
+          <h2 class="pad">All Classes</h2>
+          <div class="table-scroll">
+            <table class="list" id="classesManageTable">
+              <thead><tr><th>Code</th><th>Name</th><th>Sections</th><th>Students</th><th></th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- section management -->
+    <section class="tab" id="tab-sections" hidden>
+      <div class="pgrid">
+        <form class="panel form" id="sectionForm">
+          <h2>Add Section to Class</h2>
+          <label>Class *
+            <select name="class_id" id="secClassSelect" required></select>
+          </label>
+          <label>Section Name *
+            <input name="name" placeholder="Section C" required>
+          </label>
+          <label>Section Code (optional, auto-incremented if empty)
+            <input name="code" type="number" min="1" max="99" placeholder="3">
+          </label>
+          <button class="btn" type="submit">Add Section</button>
+        </form>
+        <div class="panel flush">
+          <div class="filters">
+            <label>Filter by Class
+              <select id="secFilterClass"><option value="">All classes</option></select>
+            </label>
+          </div>
+          <div class="table-scroll">
+            <table class="list" id="sectionsManageTable">
+              <thead><tr><th>Class</th><th>Code</th><th>Section Name</th><th>Students</th><th></th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- subject management -->
+    <section class="tab" id="tab-subjects" hidden>
+      <div class="pgrid">
+        <form class="panel form" id="subjectForm">
+          <h2>Create / Edit Subject</h2>
+          <input type="hidden" name="id" value="">
+          <label>Subject Name *
+            <input name="name" placeholder="Higher Mathematics" required>
+          </label>
+          <label>Subject Code
+            <input name="code" placeholder="HMAT">
+          </label>
+          <label>Assign to Classes</label>
+          <div class="check-grid" id="subjectClassChecks"></div>
+          <div style="display:flex;gap:8px;margin-top:8px;">
+            <button class="btn" type="submit" id="subjectSaveBtn">Save Subject</button>
+            <button class="btn light" type="button" id="subjectCancelBtn" hidden>Cancel</button>
+          </div>
+        </form>
+        <div class="panel flush">
+          <h2 class="pad">Subjects</h2>
+          <div class="table-scroll">
+            <table class="list" id="subjectsTable">
+              <thead><tr><th>Code</th><th>Subject Name</th><th>Classes</th><th></th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- teacher assignments -->
+    <section class="tab" id="tab-assignments" hidden>
+      <form class="panel form" id="assignForm">
+        <h2>Assign Teacher to Class, Section &amp; Subject</h2>
+        <div class="row3">
+          <label>Academic Session *
+            <select name="academic_session_id" id="asSession" required></select>
+          </label>
+          <label>Teacher *
+            <select name="teacher_id" id="asTeacher" required></select>
+          </label>
+          <label>Class *
+            <select name="class_id" id="asClass" required></select>
+          </label>
+        </div>
+        <div class="row3">
+          <label>Section *
+            <select name="section_id" id="asSection" required></select>
+          </label>
+          <label>Subject *
+            <select name="subject_id" id="asSubject" required></select>
+          </label>
+          <label class="check" style="margin-top:24px;">
+            <input type="checkbox" name="is_class_teacher"> Class Teacher of this Section
+          </label>
+        </div>
+        <button class="btn" type="submit">Assign Teacher</button>
+      </form>
+
+      <div class="panel flush">
+        <div class="filters">
+          <label>Filter by Teacher
+            <select id="afTeacher"><option value="">All teachers</option></select>
+          </label>
+          <label>Session
+            <select id="afSession"><option value="">All sessions</option></select>
+          </label>
+          <label>Class
+            <select id="afClass"><option value="">All classes</option></select>
+          </label>
+          <label>Section
+            <select id="afSection"><option value="">All sections</option></select>
+          </label>
+        </div>
+        <div class="table-scroll">
+          <table class="list" id="assignmentsTable">
+            <thead><tr><th>Session</th><th>Teacher</th><th>Class</th><th>Section</th><th>Subject</th><th>Role</th><th></th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- attendance management -->
+    <section class="tab" id="tab-attendance" hidden>
+      <div class="panel">
+        <h2>Teacher Permissions</h2>
+        <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:center;">
+          <label class="check"><input type="checkbox" id="permEditAtt"> Allow teachers to edit previously submitted attendance</label>
+          <label class="check"><input type="checkbox" id="permEditMarks"> Allow teachers to edit previously submitted marks</label>
+          <button class="btn small" type="button" id="savePermsBtn">Save Permissions</button>
+        </div>
+      </div>
+
+      <div class="filters panel">
+        <label>Session
+          <select id="attSession"></select>
+        </label>
+        <label>Class
+          <select id="attClass"><option value="">All</option></select>
+        </label>
+        <label>Section
+          <select id="attSection"><option value="">All</option></select>
+        </label>
+        <label>Date
+          <input type="date" id="attDate">
+        </label>
+        <button class="btn" type="button" id="attLoadBtn">View Records</button>
+        <button class="btn outline" type="button" id="attTakeBtn">Take / Edit Section Attendance</button>
+      </div>
+
+      <div class="panel" id="adminTakeAttBox" hidden>
+        <div class="panel-top">
+          <h2 id="adminTakeAttTitle">Section Attendance</h2>
+          <button class="btn small light" type="button" id="adminTakeAttClose">Close</button>
+        </div>
+        <form id="adminTakeAttForm">
+          <div class="table-scroll">
+            <table class="list" id="adminTakeAttTable">
+              <thead><tr><th>Roll</th><th>Name</th><th>Status</th><th>Remarks</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <div style="margin-top:12px;display:flex;gap:10px;justify-content:flex-end;">
+            <button class="btn" type="submit">Save Attendance</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="panel flush">
+        <h2 class="pad">Attendance Records</h2>
+        <div class="table-scroll">
+          <table class="list" id="adminAttTable">
+            <thead><tr><th>Date</th><th>Session</th><th>Class</th><th>Section</th><th>Roll</th><th>Student</th><th>Subject</th><th>Status</th><th>Method</th><th>Taken By</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- face recognition & biometric management -->
+    <section class="tab" id="tab-biometrics" hidden>
+      <div class="panel">
+        <div class="panel-top">
+          <h2>Biometric Policy &amp; Retention Settings</h2>
+          <button class="btn small red-outline" type="button" id="bioPurgeBtn">Purge Expired Templates</button>
+        </div>
+        <div class="filters" style="padding:8px 0 0;">
+          <label class="check" style="margin-right:16px;">
+            <input type="checkbox" id="bioEnabledChk"> Enable Face Recognition Attendance
+          </label>
+          <label>Retention Period (Days)
+            <input type="number" id="bioRetentionDays" min="1" max="3650" style="width:100px;">
+          </label>
+          <label>Match Distance Threshold
+            <input type="number" id="bioThreshold" step="0.05" min="0.2" max="1.2" style="width:100px;">
+          </label>
+          <button class="btn small" type="button" id="bioSaveSettingsBtn">Save Biometric Policy</button>
+        </div>
+        <p class="tiny" style="margin-top:8px;">Raw facial photographs and encrypted biometric templates are never exposed to the admin panel.</p>
+      </div>
+
+      <div class="filters panel">
+        <label>Session<select id="bioSession"></select></label>
+        <label>Class<select id="bioClass"><option value="">All classes</option></select></label>
+        <label>Section<select id="bioSection"><option value="">All sections</option></select></label>
+        <button class="btn" type="button" id="bioRefreshBtn">Refresh Overview</button>
+      </div>
+
+      <div class="panel flush">
+        <h2 class="pad">Attendance Sessions</h2>
+        <div class="table-scroll">
+          <table class="list" id="bioSessionsTable">
+            <thead><tr><th>Code</th><th>Date</th><th>Teacher</th><th>Class</th><th>Section</th><th>Subject</th><th>Status</th><th>Present / Total</th><th></th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel" id="bioSessionDetailBox" hidden>
+        <div class="panel-top">
+          <div>
+            <h2 id="bioSessionDetailTitle">Session Details</h2>
+            <small class="muted" id="bioSessionDetailMeta"></small>
+          </div>
+          <button class="btn small light" type="button" id="bioSessionDetailClose">Close</button>
+        </div>
+        <div class="table-scroll" style="margin-top:10px;">
+          <table class="list" id="bioSessionDetailTable">
+            <thead><tr><th>Roll</th><th>Student</th><th>Face Profile</th><th>Status</th><th>Method</th><th>Manual Verify / Correct</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel flush" style="margin-top:20px;">
+        <h2 class="pad">Biometric Registration &amp; Consent Status</h2>
+        <div class="table-scroll">
+          <table class="list" id="bioProfilesTable">
+            <thead><tr><th>Roll</th><th>Student</th><th>Class / Section</th><th>Face Status</th><th>Consent Status</th><th>Registered On</th><th>Retention Until</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel flush" style="margin-top:20px;">
+        <h2 class="pad">Biometric Data Deletion Requests</h2>
+        <div class="table-scroll">
+          <table class="list" id="bioDeletionTable">
+            <thead><tr><th>Requested</th><th>Roll</th><th>Student</th><th>Reason</th><th>Status</th><th>Action</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel flush" style="margin-top:20px;">
+        <h2 class="pad">Attendance Corrections &amp; Manual Overrides</h2>
+        <div class="table-scroll">
+          <table class="list" id="bioCorrectionsTable">
+            <thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Details</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel flush" style="margin-top:20px;">
+        <h2 class="pad">Attendance &amp; Biometric Audit Logs</h2>
+        <div class="table-scroll">
+          <table class="list" id="bioAuditTable">
+            <thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Details</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- attendance reports -->
+    <section class="tab" id="tab-reports" hidden>
+      <div class="filters panel">
+        <label>Session
+          <select id="repSession"></select>
+        </label>
+        <label>Class
+          <select id="repClass"><option value="">All classes</option></select>
+        </label>
+        <label>Section
+          <select id="repSection"><option value="">All sections</option></select>
+        </label>
+        <label>From
+          <input type="date" id="repFrom">
+        </label>
+        <label>To
+          <input type="date" id="repTo">
+        </label>
+        <button class="btn" type="button" id="repLoadBtn">Generate Report</button>
+        <button class="btn outline" type="button" id="repExportBtn">Export CSV</button>
+      </div>
+
+      <div class="panel flush">
+        <h2 class="pad">Class-Wise Attendance Summary</h2>
+        <div class="table-scroll">
+          <table class="list" id="repClassTable">
+            <thead><tr><th>Class</th><th>Total Records</th><th>Present</th><th>Absent</th><th>Late</th><th>Leave</th><th>Attendance %</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel flush" style="margin-top:20px;">
+        <h2 class="pad">Section-Wise Attendance Summary</h2>
+        <div class="table-scroll">
+          <table class="list" id="repSectionTable">
+            <thead><tr><th>Class</th><th>Section</th><th>Total Records</th><th>Present</th><th>Absent</th><th>Late</th><th>Leave</th><th>Attendance %</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel flush" style="margin-top:20px;">
+        <h2 class="pad">Student-Wise Attendance Summary</h2>
+        <div class="table-scroll">
+          <table class="list" id="repStudentTable">
+            <thead><tr><th>Roll</th><th>Student Name</th><th>Class</th><th>Section</th><th>Total</th><th>Present</th><th>Absent</th><th>Late</th><th>Leave</th><th>Attendance %</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- examination marks -->
+    <section class="tab" id="tab-examinations" hidden>
+      <div class="pgrid">
+        <form class="panel form" id="examCreateForm">
+          <h2>Create Examination</h2>
+          <div class="row2">
+            <label>Academic Session *
+              <select name="academic_session_id" id="exSession" required></select>
+            </label>
+            <label>Examination Type *
+              <select name="exam_type" required>
+                <option>Class Test</option>
+                <option>Quiz</option>
+                <option>Assignment</option>
+                <option>Midterm Examination</option>
+                <option>Final Examination</option>
+              </select>
+            </label>
+          </div>
+          <div class="row3">
+            <label>Examination Name *
+              <input name="name" placeholder="Class Test 2" required>
+            </label>
+            <label>Month / Period
+              <input name="held" placeholder="August 2026">
+            </label>
+            <label>Max Marks *
+              <input name="max_marks" type="number" min="1" max="500" value="100" required>
+            </label>
+          </div>
+          <button class="btn" type="submit">Create Examination</button>
+        </form>
+
+        <div class="panel flush">
+          <h2 class="pad">Configured Examinations</h2>
+          <div class="table-scroll">
+            <table class="list" id="examsManageTable">
+              <thead><tr><th>Session</th><th>Name</th><th>Type</th><th>Max</th><th>Held</th><th></th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="filters panel" style="margin-top:20px;">
+        <label>Session
+          <select id="emSession"><option value="">All</option></select>
+        </label>
+        <label>Class
+          <select id="emClass"><option value="">All</option></select>
+        </label>
+        <label>Section
+          <select id="emSection"><option value="">All</option></select>
+        </label>
+        <label>Exam Type
+          <select id="emType">
+            <option value="">All</option>
+            <option>Class Test</option>
+            <option>Quiz</option>
+            <option>Assignment</option>
+            <option>Midterm Examination</option>
+            <option>Final Examination</option>
+          </select>
+        </label>
+        <label>Subject
+          <select id="emSubject"><option value="">All</option></select>
+        </label>
+        <button class="btn" type="button" id="emLoadBtn">Filter Marks</button>
+      </div>
+
+      <div class="panel flush">
+        <h2 class="pad">All Examination Marks</h2>
+        <div class="table-scroll">
+          <table class="list" id="emMarksTable">
+            <thead><tr><th>Exam</th><th>Type</th><th>Class</th><th>Section</th><th>Roll</th><th>Student</th><th>Subject</th><th>Marks</th><th>%</th><th>Grade</th><th>Teacher</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- academic sessions -->
+    <section class="tab" id="tab-sessions" hidden>
+      <div class="pgrid">
+        <form class="panel form" id="sessionForm">
+          <h2>Create Academic Session</h2>
+          <label>Session Name *
+            <input name="name" placeholder="2027-2028" required>
+          </label>
+          <div class="row2">
+            <label>Start Date<input name="start_date" type="date"></label>
+            <label>End Date<input name="end_date" type="date"></label>
+          </div>
+          <label class="check"><input type="checkbox" name="is_active"> Set as active academic session</label>
+          <button class="btn" type="submit">Create Session</button>
+        </form>
+        <div class="panel flush">
+          <h2 class="pad">Academic Sessions</h2>
+          <div class="table-scroll">
+            <table class="list" id="sessionsTable">
+              <thead><tr><th>Session</th><th>Start</th><th>End</th><th>Status</th><th></th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- notices -->
+    <section class="tab" id="tab-notices" hidden>
+      <div class="pgrid">
+        <form class="panel form" id="noticeForm">
+          <h2>New notice</h2>
+          <label>Title<input name="title" required></label>
+          <label>Type
+            <select name="category"><option>General</option><option>Exam</option><option>Admission</option><option>Event</option><option>Holiday</option></select>
+          </label>
+          <label>Details<textarea name="body" rows="6" required></textarea></label>
+          <label class="check"><input type="checkbox" name="important"> Mark as important</label>
+          <button class="btn" type="submit">Publish</button>
+        </form>
+        <div class="panel">
+          <h2>Published notices</h2>
+          <div id="noticeList"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- messages -->
+    <section class="tab" id="tab-messages" hidden>
+      <div class="panel flush">
+        <h2 class="pad">Admission enquiries</h2>
+        <div class="table-scroll">
+          <table class="list">
+            <thead><tr><th>Date</th><th>Student</th><th>Class</th><th>Guardian</th><th>Mobile</th><th>Note</th></tr></thead>
+            <tbody id="enquiries"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>Messages from the contact form</h2>
+        <div id="letters"></div>
+      </div>
+    </section>
+  </main>
+</div>
 
 <div class="dlg" id="profileDlg" role="dialog" aria-modal="true"><div class="dlg-box wide" id="profileBox"></div></div>
 <div class="dlg" id="editDlg" role="dialog" aria-modal="true"><form class="dlg-box form" id="editForm"></form></div>
 <div class="dlg" id="marksDlg" role="dialog" aria-modal="true"><form class="dlg-box form" id="marksForm"></form></div>
+<div class="dlg" id="teacherDlg" role="dialog" aria-modal="true"><form class="dlg-box form" id="teacherForm"></form></div>
+<div class="dlg" id="promoteDlg" role="dialog" aria-modal="true"><form class="dlg-box wide form" id="promoteForm"></form></div>
 
 <script src="js/common.js"></script>
 <script src="js/admin.js"></script>

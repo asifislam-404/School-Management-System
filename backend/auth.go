@@ -8,14 +8,15 @@ import (
 	"encoding/hex"
 	"net/http"
 	"strings"
+
+	"golang.org/x/crypto/bcrypt"
 )
 
-// Only the admin (a teacher or office staff) logs in. The admin can see and change
-// every student's details in the Student Management System.
+// Admin authentication and shared password hashing helpers.
 
 const sessionCookie = "tkni_session"
 
-// Passwords are never saved as plain text: we save "salt:hash".
+// Passwords are never saved as plain text: PBKDF2 "salt:hash" for legacy/admin/student.
 func hashPassword(password string) string {
 	salt := make([]byte, 16)
 	rand.Read(salt)
@@ -24,6 +25,9 @@ func hashPassword(password string) string {
 }
 
 func checkPassword(password, saved string) bool {
+	if strings.HasPrefix(saved, "$2a$") || strings.HasPrefix(saved, "$2b$") || strings.HasPrefix(saved, "$2y$") {
+		return checkBcrypt(password, saved)
+	}
 	saltHex, hashHex, ok := strings.Cut(saved, ":")
 	salt, err := hex.DecodeString(saltHex)
 	if !ok || err != nil {
@@ -31,6 +35,23 @@ func checkPassword(password, saved string) bool {
 	}
 	key, _ := pbkdf2.Key(sha256.New, password, salt, 100000, 32)
 	return subtle.ConstantTimeCompare([]byte(hex.EncodeToString(key)), []byte(hashHex)) == 1
+}
+
+// hashBcrypt hashes a password securely with bcrypt.
+func hashBcrypt(password string) (string, error) {
+	b, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	if err != nil {
+		return "", err
+	}
+	return string(b), nil
+}
+
+// checkBcrypt verifies a plaintext password against a bcrypt hash.
+func checkBcrypt(password, hash string) bool {
+	if hash == "" {
+		return false
+	}
+	return bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) == nil
 }
 
 // ensureAdmin saves the admin password hash the first time the server runs.
@@ -62,7 +83,7 @@ func login(w http.ResponseWriter, r *http.Request) {
 		Name: sessionCookie, Value: token, Path: "/", HttpOnly: true,
 		SameSite: http.SameSiteLaxMode, MaxAge: 8 * 60 * 60, // 8 hours
 	})
-	sendJSON(w, 200, map[string]string{"username": form.Username})
+	sendJSON(w, 200, map[string]string{"username": form.Username, "role": "admin"})
 }
 
 func logout(w http.ResponseWriter, r *http.Request) {
@@ -88,7 +109,7 @@ func me(w http.ResponseWriter, r *http.Request) {
 		sendError(w, 401, "Not logged in")
 		return
 	}
-	sendJSON(w, 200, map[string]string{"username": getEnv("ADMIN_USERNAME", "admin")})
+	sendJSON(w, 200, map[string]string{"username": getEnv("ADMIN_USERNAME", "admin"), "role": "admin"})
 }
 
 // adminOnly wraps a handler so it only runs for a logged-in admin.

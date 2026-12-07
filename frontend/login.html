@@ -24,7 +24,8 @@
 
       <div class="who" role="tablist">
         <button type="button" class="on" data-who="student" role="tab">Student</button>
-        <button type="button" data-who="admin" role="tab">Teacher / Office</button>
+        <button type="button" data-who="teacher" role="tab">Teacher</button>
+        <button type="button" data-who="admin" role="tab">Office / Admin</button>
       </div>
 
       <form id="studentForm" class="form">
@@ -39,6 +40,18 @@
         <div class="hint">Logging in for the first time? Your password is the same as your roll number (e.g. <code>090201</code> / <code>090201</code>). Please change it after you log in.</div>
       </form>
 
+      <form id="teacherForm" class="form" hidden>
+        <label>Teacher ID or Email
+          <input id="tIdent" placeholder="TCH-0001" autocomplete="username" required>
+        </label>
+        <label>Password
+          <input id="tPass" type="password" autocomplete="current-password" required>
+        </label>
+        <button class="btn" type="submit">Log in as Teacher</button>
+        <p class="msg" role="alert"></p>
+        <div class="hint">Use the Teacher ID (e.g. <code>TCH-0001</code>) and password provided by the school office.</div>
+      </form>
+
       <form id="adminForm" class="form" hidden>
         <label>Username
           <input id="aUser" autocomplete="username" required>
@@ -46,7 +59,7 @@
         <label>Password
           <input id="aPass" type="password" autocomplete="current-password" required>
         </label>
-        <button class="btn" type="submit">Log in</button>
+        <button class="btn" type="submit">Log in as Admin</button>
         <p class="msg" role="alert"></p>
         <div class="hint">Demo account: <code>admin</code> / <code>admin123</code></div>
       </form>
@@ -58,20 +71,27 @@
 
 <script src="js/common.js"></script>
 <script>
-  // already logged in? skip this page
-  api("/student/me").then(() => location.replace("student.html")).catch(() => {});
-  api("/me").then(() => location.replace("admin.html")).catch(() => {});
+  const targetRole = new URLSearchParams(location.search).get("as");
+  if (targetRole === "teacher") {
+    api("/teacher/me").then(() => location.replace("teacher.html")).catch(() => {});
+  } else if (targetRole === "admin") {
+    api("/me").then(() => location.replace("admin.html")).catch(() => {});
+  } else {
+    api("/student/me").then(() => location.replace("student.html")).catch(() => {});
+    api("/teacher/me").then(() => location.replace("teacher.html")).catch(() => {});
+    api("/me").then(() => location.replace("admin.html")).catch(() => {});
+  }
 
-  const forms = { student: $("#studentForm"), admin: $("#adminForm") };
+  const forms = { student: $("#studentForm"), teacher: $("#teacherForm"), admin: $("#adminForm") };
 
   function pick(who) {
+    if (!forms[who]) who = "student";
     $$(".who button").forEach((b) => b.classList.toggle("on", b.dataset.who === who));
-    forms.student.hidden = who !== "student";
-    forms.admin.hidden = who !== "admin";
+    Object.entries(forms).forEach(([k, f]) => { f.hidden = k !== who; });
     $("input", forms[who]).focus();
   }
   $$(".who button").forEach((b) => b.addEventListener("click", () => pick(b.dataset.who)));
-  if (new URLSearchParams(location.search).get("as") === "admin") pick("admin");
+  if (targetRole && forms[targetRole]) pick(targetRole);
 
   function problem(err) {
     if (err.status === 404) return "Looks like an older copy of the server is running on this port. Check the terminal for the right address (it may be :8081) or restart the server.";
@@ -86,6 +106,16 @@
       location.href = "student.html";
     } catch (err) {
       say($(".msg", forms.student), problem(err), false);
+    }
+  });
+
+  forms.teacher.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      await api("/teacher/login", { method: "POST", body: { identifier: $("#tIdent").value.trim(), password: $("#tPass").value } });
+      location.href = "teacher.html";
+    } catch (err) {
+      say($(".msg", forms.teacher), problem(err), false);
     }
   });
 
